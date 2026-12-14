@@ -41,10 +41,25 @@ linear waveform RMS errors for the ten-second vocal. The fit used the
 
 | Compression | First 100 ms | Full 2 s | Vocal RMS |
 | --- | ---: | ---: | ---: |
-| -9 dB | 0.014 dB | 0.001 dB | 0.00023 |
-| -18 dB | 0.058 dB | 0.006 dB | 0.00198 |
-| -27 dB | 0.139 dB | 0.021 dB | 0.00754 |
-| -36 dB | 0.152 dB | 0.086 dB | 0.01246 |
+| -9 dB | 0.013 dB | 0.001 dB | 0.00006 |
+| -18 dB | 0.058 dB | 0.006 dB | 0.00096 |
+| -27 dB | 0.140 dB | 0.021 dB | 0.00404 |
+| -36 dB | 0.153 dB | 0.086 dB | 0.00437 |
 
-The strongest setting still has the largest vocal error. The unit tests
-check timing at 48 and 96 kHz too, but the RVox comparisons used 44.1 kHz.
+## Peak response
+
+The isolated impulse response at 44.1 kHz matches two moving averages
+of 27 and 38 frames in series. Their combined 64 weights smooth gain
+over the existing lookahead. After a large drop the slow envelope drives
+recovery, subject to the instantaneous peak limit. Small gaps use a blend
+to reduce gain modulation between adjacent peaks.
+
+At -36 dB compression, the pilot reconstructed the RVox left output to
+within 0.00000004 RMS on the pitch sweep, three-tone and overload probes.
+This is consistent with linked gain modulation, but cannot tell us how
+many linked stages RVox uses. Overload behavior still differs. With a
++12 dBFS tone RVox peaked at about 1.002 while Baroque stayed at 0.99.
+Keep the existing ceiling pending further investigation.
+
+The unit tests check timing at 48 and 96 kHz too. The RVox comparisons
+used 44.1 kHz, and the vocal recording was used in model selection.

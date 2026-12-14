@@ -36,6 +36,31 @@ impl Peak {
     }
 }
 
+// The measured impulse attack has a trapezoidal slope. Two boxcar
+// averages produce the 64 weights (27 + 38 - 1) in constant time.
+struct Average<const N: usize> {
+    history: [f64; N],
+    sum: f64,
+    slot: usize,
+}
+
+impl<const N: usize> Average<N> {
+    fn new() -> Self {
+        Self {
+            history: [0.; N],
+            sum: 0.,
+            slot: 0,
+        }
+    }
+
+    fn push(&mut self, value: f64) -> f64 {
+        self.sum += value - self.history[self.slot];
+        self.history[self.slot] = value;
+        self.slot = (self.slot + 1) % N;
+        self.sum / N as f64
+    }
+}
+
 pub struct Compressor {
     current: [f32; 3],
     smoothing: f32,
@@ -48,8 +73,8 @@ pub struct Compressor {
     reduction: f64,
     applied: f64,
     delay: [[f32; 2]; LATENCY],
-    gains: [f32; LATENCY],
-    sum: f64,
+    first: Average<27>,
+    second: Average<38>,
     slot: usize,
 }
 
@@ -77,8 +102,8 @@ impl Compressor {
             reduction: 1.,
             applied: 1.,
             delay: [[0.; 2]; LATENCY],
-            gains: [0.; LATENCY],
-            sum: 0.,
+            first: Average::new(),
+            second: Average::new(),
             slot: 0,
         }
     }
@@ -91,9 +116,9 @@ impl Compressor {
         self.reduction = 1.;
         self.applied = 1.;
         self.delay.fill([0.; 2]);
-        self.gains.fill(0.);
+        self.first = Average::new();
         self.slot = 0;
-        self.sum = 0.;
+        self.second = Average::new();
     }
 
     pub fn process(&mut self, left: &mut [f32], right: &mut [f32], db: [f32; 3]) {
@@ -134,15 +159,18 @@ impl Compressor {
         let rate =
             2.1 + 22000. * self.reduction.powi(10) + (37. + 17000. * self.reduction.powi(4)) * gap;
         let step = (self.sample_period * rate).min(1.);
-        self.applied = requested.min(self.applied + step * (requested - self.applied));
+        // Let the slow envelope drive recovery after a large drop. Blend
+        // back to the peak target for gaps below 0.025 in linear gain to
+        // avoid following every trough of a sustained low note.
+        let blend = (gap / 0.025).min(1.);
+        let recovery = requested + blend * (self.reduction - requested);
+        self.applied = requested.min(self.applied + step * (recovery - self.applied));
         let gain = (f64::from(0.99 * trim * gate * makeup) * self.applied) as f32;
 
         // Average the upcoming gain over the lookahead interval.
-        self.sum += f64::from(gain) - f64::from(self.gains[self.slot]);
-        self.gains[self.slot] = gain;
+        let scale = self.second.push(self.first.push(f64::from(gain))) as f32;
         let delayed = std::mem::replace(&mut self.delay[self.slot], input);
         self.slot = (self.slot + 1) % LATENCY;
-        let scale = (self.sum / LATENCY as f64) as f32;
         delayed.map(|x| x * scale)
     }
 }
@@ -150,6 +178,26 @@ impl Compressor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn impulse_attack_matches_measured_weights() {
+        let mut dsp = Compressor::new(44100.);
+        dsp.reset([-80., -36., 0.]);
+        let pilot = 0.001;
+        for _ in 0..44100 {
+            dsp.frame([0., pilot]);
+        }
+        let before = dsp.frame([0., pilot])[1];
+        let attack: Vec<_> = (0..=LATENCY)
+            .map(|i| dsp.frame([if i == 0 { 0.8 } else { 0. }, pilot])[1])
+            .collect();
+        let mut weight = 0;
+        for (i, sample) in attack.iter().take(LATENCY).enumerate() {
+            weight += (i + 1).min(27).min(LATENCY - i);
+            let fraction = (before - sample) / (before - attack[LATENCY]);
+            assert!((fraction - weight as f32 / 1026.).abs() < 1e-4);
+        }
+    }
 
     #[test]
     fn latency_reset_and_stereo_response() {

@@ -98,8 +98,10 @@ def analyze(folder):
         for name, audio in zip(("reference", "candidate"), renders):
             gain = audio[span, 1] / PILOT
             left = audio[span, 0]
-            residual = rms(left - dry[span, 0] * gain) / max(rms(left), 1e-12)
-            row[name] = dict(link_residual_ratio=residual,
+            residual_rms = rms(left - dry[span, 0] * gain)
+            residual = residual_rms / max(rms(left), 1e-12)
+            row[name] = dict(link_residual_ratio=residual, link_residual_rms=residual_rms,
+                             peak_dbfs=float(db(np.max(np.abs(left)))),
                              final_gain_db=float(np.median(db(gain[-4410:]))))
             if "release" in w and (residual > 0.01 or np.min(gain) <= 0):
                 raise ValueError(f"{name} pilot fails linked gain check in {w['name']}: {residual}")

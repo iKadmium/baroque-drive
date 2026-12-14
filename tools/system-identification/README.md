@@ -57,3 +57,13 @@ Inside the dev container run `python3 -B tools/system-identification/test_analys
 to check alignment, parameter recovery and validation isolation, or
 `python3 -B tools/system-identification/analyze.py analyze build-dev/identify-EXAMPLE`
 to reanalyze saved audio.
+
+## Heavy compression diagnostics
+
+At -36 dB compression, inspect the modulated pitch sweep, three-tone
+signal and +3, +6 and +12 dBFS overload windows. These are floating-point
+test inputs above full scale. Avoid monitoring them directly.
+Each diagnostic reports the left sample peak in dBFS and the RMS residual
+after reconstructing the left channel from the right pilot gain. A tiny
+residual means common time-varying gain explains the waveform, even if
+the output contains harmonics. It does not rule out a linked limiter.

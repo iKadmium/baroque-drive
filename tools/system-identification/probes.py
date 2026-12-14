@@ -51,6 +51,14 @@ def generate(folder, recording=None):
         pair[[100, 100 + gap]] = 0.8
         diagnostic(f"impulses {gap} frames apart", pair)
     diagnostic("two tones", tone(1, -12, 440) + tone(1, -12, 701))
+    # Separate an over-range input ceiling from gain modulation on
+    # low pitches and complex waveforms. Keep these out of the fit.
+    for db in (3, 6, 12):
+        diagnostic(f"overload {db} dBFS", tone(1, db))
+    t = np.arange(RATE) / RATE
+    diagnostic("modulated pitch sweep", 0.4 * (1 + 0.6 * np.sin(2 * np.pi * 3 * t))
+               * np.sin(2 * np.pi * (110 * t + 135 * t**2)))
+    diagnostic("three tones", 0.15 * sum(np.sin(2 * np.pi * hz * t) for hz in (131, 263, 401)))
     if recording:
         rate, audio = wavfile.read(recording)
         if rate != RATE or audio.dtype.kind != "f" or audio.ndim != 1:
