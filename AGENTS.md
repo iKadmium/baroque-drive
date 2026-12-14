@@ -9,8 +9,8 @@ with its own CMake targets, source, tests, tools and README.
 
 The Rust migration is in progress. Keep the C++ reference available for
 comparison. In the rebuilt dev container run `cargo test --workspace --locked`
-and `sh tools/bundle-drive-linux.sh`. Keep DSP independent of nice-plug.
-Use `python3 plugins/baroque-drive/tools/compare_ports.py` after building
+and `sh tools/bundle-linux.sh`. Keep DSP independent of nice-plug.
+Use `python3 tools/compare_ports.py` after building
 both versions to verify the port with Linux hph.
 
 Do development, builds and tests inside the container defined by

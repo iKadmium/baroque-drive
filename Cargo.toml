@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/baroque-dsp", "plugins/baroque-drive"]
+members = ["crates/baroque-dsp", "plugins/baroque-drive", "plugins/baroque-vocal-compressor"]
 
 [workspace.package]
 version = "0.1.0"

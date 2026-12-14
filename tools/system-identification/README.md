@@ -12,6 +12,11 @@ docker run --rm --user vscode --mount "type=bind,source=$($PWD.Path),target=/src
 python tools/system-identification/run.py --candidate build/bin/BaroqueVocalCompressor.clap --compression -18
 ```
 
+For a Rust build, run `sh tools/bundle-linux.sh` inside the dev container and
+replace the candidate path with `target/release/bundled/BaroqueVocalCompressor.clap`
+or `target/release/bundled/BaroqueVocalCompressor.vst3`. The runner reads the
+Compression ID and range from hph for either implementation.
+
 Add `--recording reference/vocals-1/dry.wav` for independent audio verification
 (mono float WAV at 44.1 kHz). Repeat with `--compression -36` for heavy limiting.
 Rebuild after DSP changes. Use `--help` for binary paths and VST3 ID overrides.

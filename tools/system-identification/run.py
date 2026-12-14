@@ -29,7 +29,7 @@ def main():
     if bool(args.reference_param) != bool(args.candidate_param):
         parser.error("Override both parameter lists together")
     ref = args.reference_param or [f"0={1 + args.compression / 36}"]
-    model = args.candidate_param or [f"1={args.compression}"]
+    model = args.candidate_param or []
     folder = Path(tempfile.mkdtemp(prefix="identify-", dir=ROOT / "build-dev"))
     print(folder, flush=True)
     docker = ["docker", "run", "--rm", "--network", "none", "--user", "vscode",
@@ -55,6 +55,15 @@ def main():
             result = subprocess.run(cmd, check=True, stdout=subprocess.PIPE,
                                     env={**os.environ, "HPH_DISABLE_AUX": "1"})
             (folder / f"{name}-{action}.json").write_bytes(result.stdout)
+            if name == "candidate" and action == "inspect" and not model:
+                controls = {p["name"]: p for p in json.loads(result.stdout)["parameters"]}
+                if "Compression" not in controls:
+                    parser.error("No Compression control found. Supply explicit parameter lists.")
+                control = controls["Compression"]
+                # DPF CLAP uses dB, nice-plug exposes normalized values.
+                low, high = control["min_value"], control["max_value"]
+                value = low + (1 + args.compression / 36) * (high - low)
+                model.append(f"{control['id']}={value}")
     (folder / "settings.json").write_text(json.dumps(vars(args) | dict(reference_values=ref,
                                                                       candidate_values=model), indent=2))
     subprocess.run(python + ["analyze", "/out"], check=True)

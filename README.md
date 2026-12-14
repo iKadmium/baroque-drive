@@ -1,7 +1,7 @@
 # Baroque FX
 
 This repository contains GPL-3.0-only audio effects. The Rust migration
-starts with Baroque Drive. CMake and the release workflows still package
+covers both effects. CMake and the release workflows still package
 the C++ DPF versions of both effects.
 
 ## Rust preview
@@ -10,18 +10,18 @@ Rebuild the dev container after switching branches. From its repository root run
 
 ```sh
 cargo test --workspace --locked
-sh tools/bundle-drive-linux.sh
+sh tools/bundle-linux.sh
 ```
 
 The native Linux CLAP and VST3 bundles appear in `target/release/bundled/`.
 The Rust plugins have new identifiers. Existing sessions still need the DPF
 plugins. Install only one version per bundle path.
 
-To compare both Rust formats with the C++ CLAP, complete the CMake build
+To compare both Rust formats with their C++ CLAP references, complete the CMake build
 below, put Linux hph at `build-dev/hph/hph` and run
-`python3 plugins/baroque-drive/tools/compare_ports.py` in the container.
+`python3 tools/compare_ports.py` in the container.
 This checks reported latency, actual delay and stereo waveform differences
-at three sample rates and three gain/trim settings.
+at three sample rates and multiple control settings.
 
 ## Effects
 

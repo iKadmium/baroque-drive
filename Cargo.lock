@@ -69,6 +69,13 @@ name = "baroque-dsp"
 version = "0.1.0"
 
 [[package]]
+name = "baroque-vocal-compressor"
+version = "0.1.0"
+dependencies = [
+ "nice-plug",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
