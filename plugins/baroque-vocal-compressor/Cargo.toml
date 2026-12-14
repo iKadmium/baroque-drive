@@ -9,3 +9,4 @@ crate-type = ["cdylib"]
 
 [dependencies]
 nice-plug.workspace = true
+baroque-dsp.workspace = true

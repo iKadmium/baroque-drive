@@ -72,6 +72,7 @@ version = "0.1.0"
 name = "baroque-vocal-compressor"
 version = "0.1.0"
 dependencies = [
+ "baroque-dsp",
  "nice-plug",
 ]
 

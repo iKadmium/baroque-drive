@@ -10,7 +10,11 @@ from scipy.io import wavfile
 
 
 def compare(args, name, latency, cases):
-    plugins = [args.cpp / f"{name}.clap", args.rust / f"{name}.clap", args.rust / f"{name}.vst3"]
+    plugins = [args.rust / f"{name}.clap", args.rust / f"{name}.vst3"]
+
+    # Only Drive still has the original DPF transfer and timing.
+    if name == "BaroqueDrive":
+        plugins.insert(0, args.cpp / f"{name}.clap")
 
     def host(action, plugin, *options):
         output = subprocess.check_output([args.hph, action, plugin, *options, "--json"])

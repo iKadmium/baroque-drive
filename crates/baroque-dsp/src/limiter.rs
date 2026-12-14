@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-use std::collections::VecDeque;
+use crate::peak::PeakWindow;
 
 pub const CEILING: f32 = 0.37;
 
@@ -8,9 +8,7 @@ pub struct LookaheadLimiter {
     gains: Vec<f32>,
     sum: f64,
     slot: usize,
-    frame: u64,
-    window: u64,
-    peaks: VecDeque<(u64, f32)>,
+    peaks: PeakWindow,
 }
 
 impl LookaheadLimiter {
@@ -22,9 +20,7 @@ impl LookaheadLimiter {
             gains: vec![1.; frames],
             sum: frames as f64,
             slot: 0,
-            frame: 0,
-            window: window as u64,
-            peaks: VecDeque::with_capacity(window + 1),
+            peaks: PeakWindow::new(window),
         }
     }
 
@@ -36,32 +32,18 @@ impl LookaheadLimiter {
         self.delay.fill([0.; 2]);
         self.gains.fill(1.);
         self.sum = self.latency() as f64;
-        self.peaks.clear();
+        self.peaks.reset();
         self.slot = 0;
-        self.frame = 0;
     }
 
     pub fn process(&mut self, input: [f32; 2]) -> [f32; 2] {
         let peak = input[0].abs().max(input[1].abs());
-        // Descending queue holds at most one entry per frame, including the current frame.
-        while self
-            .peaks
-            .front()
-            .is_some_and(|&(at, _)| self.frame - at > self.window)
-        {
-            self.peaks.pop_front();
-        }
-        while self.peaks.back().is_some_and(|&(_, v)| v <= peak) {
-            self.peaks.pop_back();
-        }
-        self.peaks.push_back((self.frame, peak));
-        let target = CEILING / CEILING.max(self.peaks[0].1);
+        let target = CEILING / CEILING.max(self.peaks.push(peak));
         self.sum += f64::from(target) - f64::from(self.gains[self.slot]);
         self.gains[self.slot] = target;
         let gain = (self.sum / self.latency() as f64) as f32;
         let delayed = std::mem::replace(&mut self.delay[self.slot], input);
         self.slot = (self.slot + 1) % self.latency();
-        self.frame += 1;
         delayed.map(|x| x * gain)
     }
 }

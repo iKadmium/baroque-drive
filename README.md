@@ -23,8 +23,8 @@ signed and are not notarized.
 
 The Rust plugins have new identifiers. Existing DAW sessions still need the
 old DPF plugins. Keep those binaries separate from the Rust installation.
-For Linux parity tests, run `python3 tools/compare_ports.py --cpp PATH`
-with a directory containing both archived DPF CLAPs and Linux hph under
+To compare Drive with DPF and check CLAP/VST3 agreement for both effects, run `python3 tools/compare_ports.py --cpp PATH`
+with a directory containing the archived Drive DPF CLAP and Linux hph under
 `build-dev/hph/hph`.
 
 ## Adding an effect

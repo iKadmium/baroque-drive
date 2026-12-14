@@ -28,12 +28,23 @@ samples before each rising step ended agreed to two decimal places in dB.
 
 ## Recovery
 
-At −18 dB compression, a 50 ms full-scale tone followed by a −42 dBFS tone
-gave 16.12 dB of gain after 100 ms, compared with 16.21 dB for RVox.
-After a one-second full-scale tone the same readings were 4.25 and 3.72 dB.
-The first part of recovery still differs, especially at −36 dB compression.
+A sliding maximum covers the delayed frame and its 64 upcoming frames.
+The release rate depends on sustained reduction and the gap between
+requested and applied gain. The coefficients are an empirical fit to
+RVox Stereo at 44.1 kHz with Gate off and Gain at 0 dB.
 
-On the ten-second `reference/vocals-1/dry.wav` recording duplicated to stereo,
-the RMS sample difference against RVox fell from 0.01937 to 0.00785 at
-−18 dB compression with Gate off and Gain at 0 dB. These comparisons used
-44.1 kHz. The automated tests also check recovery timing at 48 and 96 kHz.
+Run the [identification suite](../../tools/system-identification/) with
+`--recording reference/vocals-1/dry.wav` and each compression setting below.
+These are mean absolute gain errors over the three validation bursts and
+linear waveform RMS errors for the ten-second vocal. The fit used the
+-18 and -36 dB settings. The -9 and -27 dB runs tested interpolation.
+
+| Compression | First 100 ms | Full 2 s | Vocal RMS |
+| --- | ---: | ---: | ---: |
+| -9 dB | 0.014 dB | 0.001 dB | 0.00023 |
+| -18 dB | 0.058 dB | 0.006 dB | 0.00198 |
+| -27 dB | 0.139 dB | 0.021 dB | 0.00754 |
+| -36 dB | 0.152 dB | 0.086 dB | 0.01246 |
+
+The strongest setting still has the largest vocal error. The unit tests
+check timing at 48 and 96 kHz too, but the RVox comparisons used 44.1 kHz.

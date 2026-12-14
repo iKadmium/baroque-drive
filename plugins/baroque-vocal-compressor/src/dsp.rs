@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+use baroque_dsp::peak::PeakWindow;
+
 pub const LATENCY: usize = 64;
 
 struct Peak {
@@ -38,10 +40,11 @@ pub struct Compressor {
     current: [f32; 3],
     smoothing: f32,
     gate_peak: Peak,
-    fast_peak: Peak,
+    lookahead: PeakWindow,
+
     engage: f64,
     recover: f64,
-    release_step: f64,
+    sample_period: f64,
     reduction: f64,
     applied: f64,
     delay: [[f32; 2]; LATENCY],
@@ -66,10 +69,11 @@ impl Compressor {
             current: [0., 1., 1.],
             smoothing: coefficient(0.005) as f32,
             gate_peak: Peak::new(rate, 0.010, 0.150),
-            fast_peak: Peak::new(rate, 0.003, 0.001),
+            lookahead: PeakWindow::new(LATENCY),
+
             engage: coefficient(0.250),
             recover: coefficient(0.500),
-            release_step: 1. / (0.165 * rate),
+            sample_period: 1. / rate,
             reduction: 1.,
             applied: 1.,
             delay: [[0.; 2]; LATENCY],
@@ -81,10 +85,9 @@ impl Compressor {
 
     pub fn reset(&mut self, db: [f32; 3]) {
         self.current = levels(db);
-        for peak in [&mut self.gate_peak, &mut self.fast_peak] {
-            peak.level = 0.;
-            peak.remaining = 0;
-        }
+        self.gate_peak.level = 0.;
+        self.gate_peak.remaining = 0;
+        self.lookahead.reset();
         self.reduction = 1.;
         self.applied = 1.;
         self.delay.fill([0.; 2]);
@@ -112,10 +115,11 @@ impl Compressor {
         } else {
             1.
         };
-        let gated = self.fast_peak.follow(level) * gate;
+        // Keep each peak protected through its delayed output frame.
+        let gated = self.lookahead.push(level) * gate;
         let divisor = (1. + (makeup - 1.) * gated).max(makeup * gated);
 
-        // Preserve the DPF model's double precision for the slow release.
+        // Long bursts drive the slow envelope lower than brief transients.
         let instant = 1. / f64::from(divisor);
         let speed = if instant < self.reduction {
             self.engage
@@ -123,9 +127,13 @@ impl Compressor {
             self.recover
         };
         self.reduction += (instant - self.reduction) * speed;
-        let relative = self.reduction / 0.21;
-        let step = (self.release_step * (1. + relative * relative * relative)).min(1.);
         let requested = instant.min(self.reduction);
+        // Empirical release rate in inverse seconds, fitted to RVox bursts.
+        // Recover quickly after brief peaks, easing off as the gain gap closes.
+        let gap = (requested - self.applied).max(0.);
+        let rate =
+            2.1 + 22000. * self.reduction.powi(10) + (37. + 17000. * self.reduction.powi(4)) * gap;
+        let step = (self.sample_period * rate).min(1.);
         self.applied = requested.min(self.applied + step * (requested - self.applied));
         let gain = (f64::from(0.99 * trim * gate * makeup) * self.applied) as f32;
 
@@ -161,6 +169,24 @@ mod tests {
             assert_eq!(l[..64], [0.; 64]);
             assert!((20. * l[64].log10() - expected).abs() < 0.15);
             assert_eq!(r[64], -l[64] / 2.);
+        }
+    }
+
+    #[test]
+    fn short_burst_releases_within_ten_ms() {
+        // RVox Stereo, 44.1 kHz. A 50 ms burst interrupts a -42 dBFS bed.
+        for (compression, expected) in [(-18., 15.95), (-36., 29.92)] {
+            let mut dsp = Compressor::new(44100.);
+            dsp.reset([-80., compression, 0.]);
+            let quiet = 0.007943282;
+            for (frames, level) in [(132300, quiet), (2205, 1.), (441 + LATENCY, quiet)] {
+                for _ in 0..frames {
+                    dsp.frame([level; 2]);
+                }
+            }
+            let gain = dsp.frame([quiet; 2])[0] / quiet;
+            let error = 20. * gain.log10() - expected;
+            assert!(error.abs() < 1., "early release error {error} dB");
         }
     }
 
