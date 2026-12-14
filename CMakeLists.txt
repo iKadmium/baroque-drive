@@ -18,6 +18,11 @@ dpf_add_plugin(BaroqueDrive
     FILES_DSP src/BaroqueDrive.cpp
 )
 target_include_directories(BaroqueDrive PUBLIC src)
+target_compile_definitions(BaroqueDrive PUBLIC
+    BAROQUE_DRIVE_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+    BAROQUE_DRIVE_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+    BAROQUE_DRIVE_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+)
 
 include(CTest)
 if(BUILD_TESTING)

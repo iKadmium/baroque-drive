@@ -35,6 +35,10 @@ Artifacts are under `build/bin`. To build a subset, pass a semicolon-separated l
 
 The [GitHub Actions workflow](.github/workflows/build.yml) runs on pushes, pull requests and manual dispatch. It builds and runs the limiter smoke test on Windows, macOS and Linux for x64 and ARM64. Successful jobs upload a VST3, CLAP and LV2 archive under the workflow run's Artifacts section. The CI tests run without Waves or any reference audio.
 
+## Releases
+
+Set the version in `CMakeLists.txt`, merge it to `main`, then push a matching tag such as `v0.1.0`. The [release workflow](.github/workflows/release.yml) runs the same six native builds and tests as CI and publishes a GitHub Release when they all pass. A suffix such as `-rc.1` marks the release as a prerelease. Each platform archive includes VST3, CLAP, LV2 and the GPLv3 license. The release also includes SHA-256 checksums. The archives contain plugin bundles for manual installation.
+
 ## Headless R-Comp reference renders
 
 To use the vocal examples below, place your local dry and wet recordings in `reference/vocals-1/dry.wav` and `reference/vocals-1/wet.wav`. These recordings are kept out of version control.

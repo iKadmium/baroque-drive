@@ -1,0 +1,73 @@
+name: Plugin release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-release-${{ github.ref }}
+
+jobs:
+  version:
+    name: Verify release version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check tag against the plugin version
+        shell: bash
+        run: |
+          component='(0|[1-9][0-9]*)'
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v${component}\.${component}\.${component}(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "Expected a release tag such as v0.1.0 or v0.1.0-rc.1." >&2
+            exit 1
+          fi
+          version=$(sed -nE 's/^project\(BaroqueDrive VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*$/\1/p' CMakeLists.txt)
+          if [[ "${GITHUB_REF_NAME%%-*}" != "v$version" ]]; then
+            echo "Release tag must match version $version in CMakeLists.txt." >&2
+            exit 1
+          fi
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    name: Publish archives
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: baroque-drive-*
+          path: artifacts
+          merge-multiple: true
+      - name: Collect and checksum six packages
+        shell: bash
+        run: |
+          mkdir release
+          for target in linux-x64 linux-arm64 macos-x64 macos-arm64 windows-x64 windows-arm64; do
+            source="artifacts/baroque-drive-$target.tar.gz"
+            test -s "$source"
+            tar -tzf "$source" >/dev/null
+            mv "$source" "release/baroque-drive-$GITHUB_REF_NAME-$target.tar.gz"
+          done
+          cd release
+          sha256sum -- *.tar.gz > SHA256SUMS.txt
+      - name: Create GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          options=(--verify-tag --generate-notes --title "Baroque Drive $GITHUB_REF_NAME")
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${options[@]}" release/*.tar.gz release/SHA256SUMS.txt

@@ -1,18 +1,22 @@
 name: Plugin CI
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: plugin-ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build:
     name: ${{ matrix.target }}
     timeout-minutes: 30
+    concurrency:
+      group: plugin-ci-${{ github.event_name }}-${{ github.ref }}-${{ matrix.target }}
+      cancel-in-progress: ${{ github.ref_type != 'tag' }}
     strategy:
       fail-fast: false
       matrix:
