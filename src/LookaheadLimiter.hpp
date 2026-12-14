@@ -10,6 +10,7 @@
 class LookaheadLimiter {
 public:
     using StereoFrame = std::array<float, 2>;
+    static constexpr float fittedCeiling = 0.37f;
 
     void prepare(double sampleRate)
     {
@@ -42,8 +43,7 @@ public:
         // One detector drives both channels to preserve the stereo image.
         const float peak = std::max(std::abs(input[0]), std::abs(input[1]));
         const float windowPeak = updatePeak(peak);
-        constexpr float fittedThreshold = 0.37f;
-        const float target = fittedThreshold / std::max(fittedThreshold, windowPeak);
+        const float target = fittedCeiling / std::max(fittedCeiling, windowPeak);
 
         // Hold each peak briefly past the delayed attack. The moving average
         // ramps the gain both into and out of attenuation.

@@ -1,0 +1,40 @@
+diff --git a/distrho/src/DistrhoPluginVST3.cpp b/distrho/src/DistrhoPluginVST3.cpp
+index 7295c892..ac20d59f 100644
+--- a/distrho/src/DistrhoPluginVST3.cpp
++++ b/distrho/src/DistrhoPluginVST3.cpp
+@@ -1667,13 +1667,24 @@ public:
+ 
+     int32_t getParameterCount() const noexcept
+     {
++       #if DISTRHO_PLUGIN_WANT_LATENCY && !DPF_VST3_USES_SEPARATE_CONTROLLER
++        return fVst3ParameterCount - 1;
++       #else
+         return fVst3ParameterCount;
++       #endif
+     }
+ 
+-    v3_result getParameterInfo(const int32_t rindex, v3_param_info* const info) const noexcept
++    v3_result getParameterInfo(int32_t rindex, v3_param_info* const info) const noexcept
+     {
+         std::memset(info, 0, sizeof(v3_param_info));
+-        DISTRHO_SAFE_ASSERT_RETURN(rindex >= 0, V3_INVALID_ARG);
++        DISTRHO_SAFE_ASSERT_RETURN(rindex >= 0 && rindex < getParameterCount(), V3_INVALID_ARG);
++
++       #if DISTRHO_PLUGIN_WANT_LATENCY && !DPF_VST3_USES_SEPARATE_CONTROLLER
++        // Keep the existing parameter IDs for project recall. Latency is
++        // available through IAudioProcessor::getLatencySamples.
++        if (rindex >= kVst3InternalParameterLatency)
++            ++rindex;
++       #endif
+ 
+         // TODO hash the parameter symbol
+         info->param_id = rindex;
+@@ -2940,7 +2951,7 @@ private:
+                 break;
+         }
+ 
+-       #if DISTRHO_PLUGIN_WANT_LATENCY
++       #if DISTRHO_PLUGIN_WANT_LATENCY && DPF_VST3_USES_SEPARATE_CONTROLLER
+         const uint32_t latency = fPlugin.getLatency();
+ 
+         if (fLastKnownLatency != latency)
