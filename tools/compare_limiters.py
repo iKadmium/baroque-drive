@@ -14,6 +14,7 @@ import tempfile
 
 RATE = 44_100
 TONE_PERIOD = 100
+BAROQUE_FITTED_CEILING = 0.37
 R_COMP_STEREO = "5554535643527253636F6D7072657373"
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -97,10 +98,11 @@ def read_render(path, expected_frames):
     raise ValueError(f"{path}: missing WAV data")
 
 
-def latency(channels):
+def latency(channels, output_calibration=1.0):
+    expected_peak = 0.001 * 10 ** (30 / 20) * output_calibration
     offsets = [max(range(500), key=lambda i: abs(channel[i])) for channel in channels]
     if offsets[0] != offsets[1] or any(
-        not 0.025 < abs(channel[offset]) < 0.04
+        not math.isclose(abs(channel[offset]), expected_peak, rel_tol=0.05)
         for channel, offset in zip(channels, offsets)
     ):
         raise ValueError("Could not identify the +30 dB alignment pulse on both channels")
@@ -217,7 +219,7 @@ def main():
     ])
     reference = read_render(output / "rcomp.wav", len(left))
     modeled = read_render(output / "baroque.wav", len(left))
-    delays = latency(reference), latency(modeled)
+    delays = latency(reference), latency(modeled, 1 / BAROQUE_FITTED_CEILING)
     if max(map(abs, reference[0])) > 1.01:
         raise ValueError("R-Comp exceeded its expected ceiling. Check the auxiliary-bus patch.")
     rows = compare(windows, right, reference, modeled, delays)

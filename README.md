@@ -7,13 +7,13 @@ Baroque Drive is a free, GPL-3.0-only vocal distortion plugin inspired by runnin
 | Gain | −30 to +30 dB | +30 dB |
 | Output Trim | −18 to +18 dB | 0 dB |
 
-Gain drives the distortion. Output Trim sets the level after it, so you can level-match without changing how hard you drive the effect. The prototype uses the DAW's generic parameter editor.
+Gain drives the distortion. The limiter's output is calibrated so heavily limited samples peak at 0 dBFS with Output Trim at 0 dB. Adjust Output Trim to add or subtract level after the limiter. The prototype uses the DAW's generic parameter editor.
 
 ## Sound and roadmap
 
 Waves documents a 1:1 default ratio, a fully wet mix, a limiter with a 0 dBFS ceiling, and post-limiter trim. In the first vocal reference, quiet sections measured the full +30 dB gain. Gain fell ahead of louder peaks and recovered afterward. [Waves Renaissance Compressor user guide](https://assets.wavescdn.com/pdf/plugins/renaissance-compressor.pdf)
 
-The current DSP applies gain, a stereo-linked peak limiter with 2 ms of reported lookahead, then output trim. A short peak hold and finite recovery ramp reduced sample RMS error on the first vocal from 0.0159 to 0.0153 after latency compensation. The hard-clipping baseline measured 0.414. On the 44.1 kHz stereo probes, right-channel gain during recovery moved from +26.57 dB to +29.39 dB, compared with +29.63 dB from R-Comp. Baroque Drive retains the ceiling fitted to the original vocal while the reason for the higher ceiling in the headless reference is investigated.
+The current DSP applies gain, a stereo-linked peak limiter with 2 ms of reported lookahead, then output calibration and trim. A short peak hold and finite recovery ramp reduced sample RMS error on the first vocal from 0.0159 to 0.0153 after latency compensation. The hard-clipping baseline measured 0.414. On the 44.1 kHz stereo probes, right-channel gain during recovery moved from +26.57 dB to +29.39 dB, compared with +29.63 dB from R-Comp. These measurements were made before the output calibration was added.
 
 1. Capture dry vocals and matching R-Comp renders using **Full Reset**, then change only Gain to +30 dB. Log the plugin version, sample rate, channel layout and input level. Keep the reference trim at 0 dB and use floating-point renders.
 2. Render level-stepped sines, impulses, bursts and stereo signals with a peak on one side. Measure the onset of distortion, harmonic balance, latency, recovery and stereo linking. Use these results to decide whether the model needs a curved transfer function, gain memory, filtering or oversampling.

@@ -105,8 +105,9 @@ protected:
 
             const auto limited = limiter.process({flushTinySample(inputs[0][frame]) * drive,
                                                   flushTinySample(inputs[1][frame]) * drive});
-            outputs[0][frame] = limited[0] * trim;
-            outputs[1][frame] = limited[1] * trim;
+            const float outputGain = trim / LookaheadLimiter::fittedCeiling;
+            outputs[0][frame] = limited[0] * outputGain;
+            outputs[1][frame] = limited[1] * outputGain;
         }
     }
 
