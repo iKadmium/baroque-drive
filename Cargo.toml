@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = ["crates/baroque-dsp", "plugins/baroque-drive", "plugins/baroque-vocal-compressor"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[workspace.dependencies]
+baroque-dsp = { path = "crates/baroque-dsp" }
+nice-plug = "=0.4.2"

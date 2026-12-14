@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Check tag against the plugin version
+      - name: Check tag against the repository version
         shell: bash
         run: |
           component='(0|[1-9][0-9]*)'
@@ -26,9 +26,9 @@ jobs:
             echo "Expected a release tag such as v0.1.0 or v0.1.0-rc.1." >&2
             exit 1
           fi
-          version=$(sed -nE 's/^project\(BaroqueDrive VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*$/\1/p' CMakeLists.txt)
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')
           if [[ "${GITHUB_REF_NAME%%-*}" != "v$version" ]]; then
-            echo "Release tag must match version $version in CMakeLists.txt." >&2
+            echo "Release tag must match version $version in Cargo.toml." >&2
             exit 1
           fi
 
@@ -45,18 +45,20 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: baroque-drive-*
+          pattern: baroque-fx-*
           path: artifacts
           merge-multiple: true
-      - name: Collect and checksum six packages
+      - name: Collect and checksum plugin packages
         shell: bash
         run: |
           mkdir release
           for target in linux-x64 linux-arm64 macos-x64 macos-arm64 windows-x64 windows-arm64; do
-            source="artifacts/baroque-drive-$target.tar.gz"
-            test -s "$source"
-            tar -tzf "$source" >/dev/null
-            mv "$source" "release/baroque-drive-$GITHUB_REF_NAME-$target.tar.gz"
+            for plugin in baroque-drive baroque-vocal-compressor; do
+              source="artifacts/$plugin-$target.tar.gz"
+              test -s "$source"
+              tar -tzf "$source" >/dev/null
+              mv "$source" "release/$plugin-$GITHUB_REF_NAME-$target.tar.gz"
+            done
           done
           cd release
           sha256sum -- *.tar.gz > SHA256SUMS.txt
@@ -69,7 +71,7 @@ jobs:
           tag="$GITHUB_REF_NAME"
           files=(release/*.tar.gz release/SHA256SUMS.txt)
           if ! gh release view "$tag" --json tagName >/dev/null 2>&1; then
-            options=(--verify-tag --generate-notes --title "Baroque Drive $tag")
+            options=(--verify-tag --generate-notes --title "Baroque FX $tag")
             if [[ "$tag" == *-* ]]; then
               options+=(--prerelease)
             fi
