@@ -18,7 +18,7 @@ The current DSP applies gain, a stereo-linked peak limiter with 2 ms of reported
 1. Capture dry vocals and matching R-Comp renders using **Full Reset**, then change only Gain to +30 dB. Log the plugin version, sample rate, channel layout and input level. Keep the reference trim at 0 dB and use floating-point renders.
 2. Render level-stepped sines, impulses, bursts and stereo signals with a peak on one side. Measure the onset of distortion, harmonic balance, latency, recovery and stereo linking. Use these results to decide whether the model needs a curved transfer function, gain memory, filtering or oversampling.
 3. Compare versions on level-matched vocals, including quiet phrases, sibilants and loud peaks. Verify mono-track behavior and check for automation clicks, aliasing and session recall before release.
-4. Design a flat, two-knob editor once the sound is dialed in. Finish host validation and packaging for Windows, macOS and Linux on x64 and ARM64. Keep VST3 and CLAP as the primary formats and include LV2 for hosts that use it. DPF provides all three from one implementation. [DISTRHO Plugin Framework](https://distrho.github.io/DPF/)
+4. Design a flat, two-knob editor once the sound is dialed in. Finish host validation and packaging for Windows, macOS and Linux on x64 and ARM64.
 
 See the [repository build instructions](../../README.md#build). Run the commands below from the repository root.
 
@@ -42,11 +42,6 @@ A headless sweep on `reference/vocals-1` held R-Comp Gain at +30 dB and varied t
 
 From PowerShell on the Windows machine with Waves installed, run `python plugins/baroque-drive/tools/compare_limiters.py`. The script rebuilds the Linux CLAP in Docker, generates a stereo probe, renders it through both plugins, and measures each plugin's latency with a quiet alignment pulse. Each run writes the probe, both renders and a JSON report under `build-dev/limiter-probes-*`. The report covers peak levels, aligned RMS error, THD through the tenth harmonic on steady tones, and right-channel gain around left-channel peak pairs.
 
-The defaults use patched Windows `hph.exe` under `build-dev/hph-source/target/x86_64-pc-windows-gnu/release`, Linux `hph` under `build-dev/hph`, and the Docker image `baroque-drive-dev`. Run `python plugins/baroque-drive/tools/compare_limiters.py --help` to override those paths or supply a prebuilt Linux CLAP.
+The defaults use patched Windows `hph.exe` under `build-dev/hph-source/target/x86_64-pc-windows-gnu/release`, Linux `hph` under `build-dev/hph`, and the Docker image `baroque-fx-dev`. Run `python plugins/baroque-drive/tools/compare_limiters.py --help` to override those paths or supply a prebuilt Linux CLAP.
 
-If the image and CMake build directory need to be set up first, run these commands from the repo root.
-
-```powershell
-docker build -t baroque-drive-dev -f .devcontainer/Dockerfile .devcontainer
-docker run --rm --user vscode --mount "type=bind,source=$($PWD.Path),target=/src" baroque-drive-dev cmake -S /src -B /src/build-dev -G Ninja -DCMAKE_BUILD_TYPE=Release
-```
+Build the image with `docker build -t baroque-fx-dev .devcontainer`.

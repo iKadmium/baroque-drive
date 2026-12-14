@@ -7,15 +7,14 @@ the runs and loads the licensed VST3. The dev image generates the signal,
 renders the Linux CLAP, fits the models and plots the results.
 
 ```powershell
-docker build -t baroque-identification-dev .devcontainer
-docker run --rm --user vscode --mount "type=bind,source=$($PWD.Path),target=/src" -w /src baroque-identification-dev sh -ec 'cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build --target BaroqueVocalCompressor-clap --parallel'
-python tools/system-identification/run.py --candidate build/bin/BaroqueVocalCompressor.clap --compression -18
+docker build -t baroque-fx-dev .devcontainer
+docker run --rm --user vscode --mount "type=bind,source=$($PWD.Path),target=/src" -w /src baroque-fx-dev python3 tools/bundle.py
+python tools/system-identification/run.py --compression -18
 ```
 
-For a Rust build, run `sh tools/bundle-linux.sh` inside the dev container and
-replace the candidate path with `target/release/bundled/BaroqueVocalCompressor.clap`
-or `target/release/bundled/BaroqueVocalCompressor.vst3`. The runner reads the
-Compression ID and range from hph for either implementation.
+The default candidate is `target/release/bundled/BaroqueVocalCompressor.clap`.
+Use `--candidate target/release/bundled/BaroqueVocalCompressor.vst3` for VST3.
+The runner reads the Compression ID and range from hph for either implementation.
 
 Add `--recording reference/vocals-1/dry.wav` for independent audio verification
 (mono float WAV at 44.1 kHz). Repeat with `--compression -36` for heavy limiting.

@@ -14,10 +14,10 @@ RVOX = "4D54535656587253766F782073746572"
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--compression", type=float, default=-18)
-    parser.add_argument("--image", default="baroque-identification-dev")
+    parser.add_argument("--image", default="baroque-fx-dev")
     parser.add_argument("--reference", default=SHELL)
     parser.add_argument("--id", default=RVOX)
-    parser.add_argument("--candidate", default="build-dev/bvc-build/bin/BaroqueVocalCompressor.clap")
+    parser.add_argument("--candidate", default="target/release/bundled/BaroqueVocalCompressor.clap")
     parser.add_argument("--windows-hph", default="build-dev/hph-source/target/x86_64-pc-windows-gnu/release/hph.exe")
     parser.add_argument("--linux-hph", default="build-dev/hph/hph")
     parser.add_argument("--reference-param", action="append")

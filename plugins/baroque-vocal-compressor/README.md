@@ -14,17 +14,14 @@ Use Gain to level-match the result, then raise Gate to attenuate room noise.
 Both stages link the stereo channels. The compressor catches peaks quickly
 and releases more slowly after sustained notes than after short bursts.
 
-Follow the [root build instructions](../../README.md#build). For just the CLAP,
-build the `BaroqueVocalCompressor-clap` target. Configure formats with
-`BAROQUE_VOCAL_COMPRESSOR_FORMATS`.
+Follow the [root build instructions](../../README.md#build).
 
 ## Reference measurements
 
 Compare the stereo CLAP and RVox Stereo with hph at 44.1 kHz. Feed both
 channels identical 441 Hz cosines lasting one second per level. Start at
 −66 dBFS, then step from −54 to 0 dBFS in 6 dB increments and drop to −42 dBFS.
-For −18 dB compression use RVox VST3 parameter `0=0.5` and Baroque CLAP
-parameter `1=-18` for DPF. The [identification suite](../../tools/system-identification/) detects the Rust parameter ID and maps dB to normalized values automatically. Leave Gate and Gain at defaults.
+For −18 dB compression use RVox VST3 parameter `0=0.5` and set Baroque Compression to -18 dB. The [identification suite](../../tools/system-identification/) detects the Rust parameter ID and maps dB to normalized values automatically. Leave Gate and Gain at defaults.
 
 Both renders started at sample 64. Peaks measured between 2000 and 200
 samples before each rising step ended agreed to two decimal places in dB.

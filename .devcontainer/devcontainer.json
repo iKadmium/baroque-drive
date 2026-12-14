@@ -1,5 +1,5 @@
 {
-  "name": "Baroque Drive",
+  "name": "Baroque FX",
   "build": { "dockerfile": "Dockerfile" },
   "remoteUser": "vscode"
 }

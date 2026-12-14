@@ -172,7 +172,7 @@ def main():
     parser.add_argument("--baroque", type=Path, help="Use a prebuilt CLAP instead of rebuilding")
     parser.add_argument("--waves-shell", type=Path, default=Path(
         "C:/Program Files/Common Files/VST3/WaveShell1-VST3 12.7_x64.vst3"))
-    parser.add_argument("--image", default="baroque-drive-dev")
+    parser.add_argument("--image", default="baroque-fx-dev")
     args = parser.parse_args()
 
     windows_hph, linux_hph, shell = [
@@ -185,16 +185,12 @@ def main():
 
     build = ROOT / "build-dev"
     if args.baroque is None:
-        if not (build / "CMakeCache.txt").is_file():
-            parser.error("configure build-dev in the dev container first (see README)")
         subprocess.run([
-            "docker", "run", "--rm", "--network", "none", "--user", "vscode",
-            "--mount", f"type=bind,source={ROOT},target=/src,readonly",
-            "--mount", f"type=bind,source={build},target=/src/build-dev",
-            args.image, "cmake", "--build", "/src/build-dev", "--target",
-            "BaroqueDrive-clap", "--parallel",
+            "docker", "run", "--rm", "--user", "vscode",
+            "--mount", f"type=bind,source={ROOT},target=/src", "-w", "/src",
+            args.image, "python3", "tools/bundle.py",
         ], cwd=ROOT, check=True)
-        baroque = build / "bin" / "BaroqueDrive.clap"
+        baroque = ROOT / "target/release/bundled/BaroqueDrive.clap"
     else:
         baroque = (ROOT / args.baroque).resolve()
     if not baroque.is_file():

@@ -56,7 +56,7 @@ def compare(args, name, latency, cases):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--cpp", type=Path, default=Path("build/bin"))
+    parser.add_argument("--cpp", type=Path, required=True, help="Directory with archived DPF CLAP binaries")
     parser.add_argument("--rust", type=Path, default=Path("target/release/bundled"))
     parser.add_argument("--hph", default="build-dev/hph/hph")
     args = parser.parse_args()
