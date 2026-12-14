@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.20)
+project(BaroqueDrive VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include(FetchContent)
+FetchContent_Declare(
+    dpf
+    GIT_REPOSITORY https://github.com/DISTRHO/DPF.git
+    GIT_TAG 4238e1c7f0351bbe488d79f0899c540543ac7583
+)
+FetchContent_MakeAvailable(dpf)
+
+set(BAROQUE_DRIVE_FORMATS "vst3;clap;lv2" CACHE STRING "DPF plugin formats to build")
+dpf_add_plugin(BaroqueDrive
+    TARGETS ${BAROQUE_DRIVE_FORMATS}
+    FILES_DSP src/BaroqueDrive.cpp
+)
+target_include_directories(BaroqueDrive PUBLIC src)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(BaroqueDriveLimiterTest tests/LookaheadLimiterTest.cpp)
+    target_include_directories(BaroqueDriveLimiterTest PRIVATE src)
+    add_test(NAME limiter COMMAND BaroqueDriveLimiterTest)
+endif()

@@ -1,0 +1,23 @@
+diff --git a/crates/hph-vst3/src/bundle.rs b/crates/hph-vst3/src/bundle.rs
+index d69fd58..946a2c1 100644
+--- a/crates/hph-vst3/src/bundle.rs
++++ b/crates/hph-vst3/src/bundle.rs
+@@ -507,6 +507,9 @@ unsafe fn activate_all_buses(component: &ComPtr<Steinberg_Vst_IComponent>) {
+                     if (component.getBusInfo)(component.as_void(), media_type, dir, idx, &mut info)
+                         == kResultOk
+                     {
++                        let disable_aux = media_type == Steinberg_Vst_MediaTypes_kAudio
++                            && info.busType == Steinberg_Vst_BusTypes_kAux
++                            && std::env::var_os("HPH_DISABLE_AUX").is_some();
+                         let should_activate = media_type == Steinberg_Vst_MediaTypes_kAudio
+                             || info.busType == Steinberg_Vst_BusTypes_kMain
+                             || (info.flags & Steinberg_Vst_BusInfo_BusFlags_kDefaultActive) != 0;
+@@ -516,7 +519,7 @@ unsafe fn activate_all_buses(component: &ComPtr<Steinberg_Vst_IComponent>) {
+                                 media_type,
+                                 dir,
+                                 idx,
+-                                1,
++                                if disable_aux { 0 } else { 1 },
+                             );
+                         }
+                     }
