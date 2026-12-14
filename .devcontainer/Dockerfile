@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+FROM mcr.microsoft.com/devcontainers/rust:2-1-trixie
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential cmake git ninja-build \

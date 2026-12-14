@@ -1,1 +1,2 @@
 /cmake/dpf-vst3-latency.patch text eol=lf whitespace=-blank-at-eol
+*.sh text eol=lf

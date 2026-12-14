@@ -38,6 +38,10 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Run plugin tests
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+      - name: Build Rust preview
+        run: cargo build --workspace --locked --release
+      - name: Test Rust preview
+        run: cargo test --workspace --locked --release
       - name: Archive plugin bundles
         working-directory: build/bin
         run: |
