@@ -16,7 +16,7 @@ RATE = 44_100
 TONE_PERIOD = 100
 BAROQUE_FITTED_CEILING = 0.37
 R_COMP_STEREO = "5554535643527253636F6D7072657373"
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 
 
 @dataclass

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(BaroqueDrive VERSION 0.1.0 LANGUAGES C CXX)
+project(BaroqueFX VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,21 +17,6 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(dpf)
 
-set(BAROQUE_DRIVE_FORMATS "vst3;clap;lv2" CACHE STRING "DPF plugin formats to build")
-dpf_add_plugin(BaroqueDrive
-    TARGETS ${BAROQUE_DRIVE_FORMATS}
-    FILES_DSP src/BaroqueDrive.cpp
-)
-target_include_directories(BaroqueDrive PUBLIC src)
-target_compile_definitions(BaroqueDrive PUBLIC
-    BAROQUE_DRIVE_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
-    BAROQUE_DRIVE_VERSION_MINOR=${PROJECT_VERSION_MINOR}
-    BAROQUE_DRIVE_VERSION_PATCH=${PROJECT_VERSION_PATCH}
-)
-
 include(CTest)
-if(BUILD_TESTING)
-    add_executable(BaroqueDriveLimiterTest tests/LookaheadLimiterTest.cpp)
-    target_include_directories(BaroqueDriveLimiterTest PRIVATE src)
-    add_test(NAME limiter COMMAND BaroqueDriveLimiterTest)
-endif()
+add_subdirectory(plugins/baroque-drive)
+add_subdirectory(plugins/baroque-vocal-compressor)

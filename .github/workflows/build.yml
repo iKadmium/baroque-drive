@@ -36,15 +36,16 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON ${{ matrix.configure }}
       - name: Build
         run: cmake --build build --config Release --parallel
-      - name: Test limiter
+      - name: Run plugin tests
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
       - name: Archive plugin bundles
         working-directory: build/bin
         run: |
           cmake -E copy ../../COPYING COPYING
           cmake -E tar czf ../../baroque-drive-${{ matrix.target }}.tar.gz BaroqueDrive.vst3 BaroqueDrive.clap BaroqueDrive.lv2 COPYING
+          cmake -E tar czf ../../baroque-vocal-compressor-${{ matrix.target }}.tar.gz BaroqueVocalCompressor.vst3 BaroqueVocalCompressor.clap BaroqueVocalCompressor.lv2 COPYING
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: baroque-drive-${{ matrix.target }}
-          path: baroque-drive-${{ matrix.target }}.tar.gz
+          name: baroque-fx-${{ matrix.target }}
+          path: baroque-*-${{ matrix.target }}.tar.gz
           if-no-files-found: error
