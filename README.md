@@ -39,6 +39,8 @@ The [GitHub Actions workflow](.github/workflows/build.yml) runs on pushes, pull 
 
 Set the version in `CMakeLists.txt`, merge it to `main`, then push a matching tag such as `v0.1.0`. The [release workflow](.github/workflows/release.yml) runs the same six native builds and tests as CI and publishes a GitHub Release when they all pass. A suffix such as `-rc.1` marks the release as a prerelease. Each platform archive includes VST3, CLAP, LV2 and the GPLv3 license. The release also includes SHA-256 checksums. The archives contain plugin bundles for manual installation.
 
+If the tag already has a GitHub Release, the workflow adds missing assets to it. It keeps the release title and notes and skips identical assets. An existing asset with different contents fails the upload so the published file is preserved.
+
 ## Headless R-Comp reference renders
 
 To use the vocal examples below, place your local dry and wet recordings in `reference/vocals-1/dry.wav` and `reference/vocals-1/wet.wav`. These recordings are kept out of version control.

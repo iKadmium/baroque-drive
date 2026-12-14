@@ -60,14 +60,38 @@ jobs:
           done
           cd release
           sha256sum -- *.tar.gz > SHA256SUMS.txt
-      - name: Create GitHub release
+      - name: Publish to GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          options=(--verify-tag --generate-notes --title "Baroque Drive $GITHUB_REF_NAME")
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            options+=(--prerelease)
+          tag="$GITHUB_REF_NAME"
+          files=(release/*.tar.gz release/SHA256SUMS.txt)
+          if ! gh release view "$tag" --json tagName >/dev/null 2>&1; then
+            options=(--verify-tag --generate-notes --title "Baroque Drive $tag")
+            if [[ "$tag" == *-* ]]; then
+              options+=(--prerelease)
+            fi
+            if gh release create "$tag" "${options[@]}" "${files[@]}"; then
+              exit 0
+            fi
+            # A release can be created manually while this workflow is running.
           fi
-          gh release create "$GITHUB_REF_NAME" "${options[@]}" release/*.tar.gz release/SHA256SUMS.txt
+          existing=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          pending=()
+          for file in "${files[@]}"; do
+            name=${file##*/}
+            if grep -Fxq -- "$name" <<< "$existing"; then
+              gh release download "$tag" --pattern "$name" --output "$RUNNER_TEMP/$name"
+              if ! cmp -s "$file" "$RUNNER_TEMP/$name"; then
+                echo "Release asset $name already exists with different contents." >&2
+                exit 1
+              fi
+            else
+              pending+=("$file")
+            fi
+          done
+          if (( ${#pending[@]} )); then
+            gh release upload "$tag" "${pending[@]}"
+          fi
