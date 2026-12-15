@@ -327,7 +327,10 @@ name = "baroque-drive"
 version = "0.2.0"
 dependencies = [
  "baroque-dsp",
+ "baroque-ui",
+ "egui",
  "nice-plug",
+ "nice-plug-egui",
 ]
 
 [[package]]
@@ -360,6 +363,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "raw-window-handle",
+ "rustfft",
  "windows-sys 0.61.2",
 ]
 

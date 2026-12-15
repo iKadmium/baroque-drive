@@ -8,7 +8,7 @@ This Rust adaptation is GPL-3.0-only. See [NOTICE](NOTICE) and [COPYING](../../C
 2. Click **Capture input** and play a representative part of your track.
    Capture reads the signal before EQ, so you can repeat it while listening to a match.
 3. Click **Stop & match**. The EQ applies automatically once both analyses are ready.
-   Mint shows the mid correction and violet shows the side correction.
+   Amber shows the mid correction and blue shows the side correction.
 4. Adjust **Wetness** from 0% (dry) to 100% (full correction, the default).
    Leave headroom for boosts. This plugin does not limit the output.
 
@@ -18,10 +18,10 @@ recalculates the match. The previous match stays active during capture.
 
 ## Live spectrum
 
-The blue shaded trace shows the input and the amber line shows the output
+The violet shaded trace shows the input and the mint line shows the output
 after Wetness. Click **Input** or **Output** to hide or show either trace.
 They share the frequency axis with the correction curves. Read spectrum
-levels on the right (?96 to 0 dBFS) and EQ gain on the left (?12 dB).
+levels on the right (−96 to 0 dBFS) and EQ gain on the left (±12 dB).
 
 The display aligns input with output using the existing plugin delay. It
 uses a 4096-sample Hann window and averages left and right power so opposite

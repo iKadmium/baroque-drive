@@ -6,8 +6,20 @@ Baroque Drive is a free, GPL-3.0-only vocal distortion plugin inspired by runnin
 | --- | --- | --- |
 | Gain | −30 to +30 dB | +30 dB |
 | Output Trim | −18 to +18 dB | 0 dB |
+| Low Cut | Off / On | Off |
+| Low Cut Frequency | 20–1000 Hz | 400 Hz |
 
-Gain drives the distortion. The limiter's output is calibrated so heavily limited samples peak at 0 dBFS with Output Trim at 0 dB. Adjust Output Trim to add or subtract level after the limiter. The prototype uses the DAW's generic parameter editor.
+Enable Low Cut to reduce rumble before it drives the limiter. The 12 dB/octave high-pass filter is 3 dB down at the selected frequency. Switching it on or off takes 5 ms and adds no latency.
+
+Gain drives the distortion. The limiter's output is calibrated so heavily limited samples peak at 0 dBFS with Output Trim at 0 dB. Adjust Output Trim to add or subtract level after the limiter.
+
+## Editor
+
+Drag a slider horizontally or click its value to enter a number. Double-click the slider track to restore the default. Click Low Cut to switch the filter on or off.
+
+**Dynamics** shows the dry input in violet, the final output in mint and limiter gain reduction in amber (0–48 dB on the right). The input is delayed for display so peaks line up. Choose 2, 6, 12 or 30 seconds of history, freeze the view, or hover for measurements.
+
+**Spectrum** overlays the input and output spectra. The amber line marks the active low-cut frequency. Match levels offsets the output trace by the difference in stereo RMS over the current 4096-sample window. This changes only the display.
 
 ## Sound and roadmap
 
@@ -18,7 +30,7 @@ The current DSP applies gain, a stereo-linked peak limiter with 2 ms of reported
 1. Capture dry vocals and matching R-Comp renders using **Full Reset**, then change only Gain to +30 dB. Log the plugin version, sample rate, channel layout and input level. Keep the reference trim at 0 dB and use floating-point renders.
 2. Render level-stepped sines, impulses, bursts and stereo signals with a peak on one side. Measure the onset of distortion, harmonic balance, latency, recovery and stereo linking. Use these results to decide whether the model needs a curved transfer function, gain memory, filtering or oversampling.
 3. Compare versions on level-matched vocals, including quiet phrases, sibilants and loud peaks. Verify mono-track behavior and check for automation clicks, aliasing and session recall before release.
-4. Design a flat, two-knob editor once the sound is dialed in. Finish host validation and packaging for Windows, macOS and Linux on x64 and ARM64.
+4. Finish host validation and packaging for Windows, macOS and Linux on x64 and ARM64.
 
 See the [repository build instructions](../../README.md#build). Run the commands below from the repository root.
 
