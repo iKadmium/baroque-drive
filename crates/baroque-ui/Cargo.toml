@@ -10,3 +10,7 @@ egui = { version = "0.37", features = ["default_fonts"] }
 nice-plug.workspace = true
 nice-plug-egui = "0.6"
 crossbeam-queue = "0.3.14"
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_Graphics_Gdi"] }

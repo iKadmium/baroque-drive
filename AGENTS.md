@@ -21,6 +21,20 @@ CLAP and VST3 bundles go to `target/release/bundled/`. Register new
 effects in the Cargo workspace and packaging script. Give effects unique
 IDs and check both workflows when changing release packaging.
 
+## Plugin GUIs
+
+All plugin editors must support host-driven resizing. Use the shared
+`baroque_ui::editor::resizable` setup, request a repaint on resize and
+call `baroque_ui::editor::begin_frame` before drawing each frame.
+
+Adapt the layout to the available width, height and display scale. Reflow
+controls and resize plots so labels and controls remain visible, legible
+and usable without clipping or overlap, even at the minimum supported size.
+
+Test live resizing at small, wide and large window sizes and multiple DPI
+scales. On Windows, verify that the host UI stays responsive when the
+editor is idle or partially clipped.
+
 ## Windows release builds
 
 At the end of each unit of work or milestone, build the affected plugins

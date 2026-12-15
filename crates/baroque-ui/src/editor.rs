@@ -78,6 +78,10 @@ pub struct App<T: Panel> {
     dragging: Option<usize>,
 }
 pub fn create<T: Panel>(controls: Arc<T>, display: Arc<Display>) -> Option<HistoryEditor<T>> {
+    resizable(display.repaint.clone(), App::new(controls, display, None))
+}
+
+pub fn resizable<A: NiceEguiApp>(repaint: RepaintNotifier, app: A) -> Option<EguiEditor<A>> {
     // Windows hosts query physical dimensions before the editor knows the monitor DPI.
     #[cfg(target_os = "windows")]
     let initial = nice_plug::editor::dpi::PhysicalSize::new(768u32, 512u32);
@@ -92,11 +96,11 @@ pub fn create<T: Panel>(controls: Arc<T>, display: Arc<Display>) -> Option<Histo
     };
     create_egui_editor(
         EguiEditorState::from_size(initial, 1.),
-        display.repaint.clone(),
+        repaint,
         EguiNiceSettings::new()
             .with_resize_hint(hint)
             .with_repaint_poll_interval(std::time::Duration::from_millis(17)),
-        App::new(controls, display, None),
+        app,
     )
 }
 
@@ -165,6 +169,30 @@ impl<T: Panel> App<T> {
         }
     }
 }
+
+/// Baseview 0.4.2 validates only the visible update rectangle on Windows.
+/// When the host clips the editor, damage outside that rectangle can keep
+/// WM_PAINT pending indefinitely and starve the host's timers. Each egui
+/// frame draws the full client area, so consume its entire update region.
+pub fn begin_frame(_frame: &nice_plug_egui::Frame) {
+    #[cfg(windows)]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        if let Ok(handle) = _frame.baseview_window().window_handle()
+            && let RawWindowHandle::Win32(window) = handle.as_raw()
+        {
+            // SAFETY: the frame borrows the live editor window on its UI
+            // thread. A null rectangle targets the entire client area.
+            unsafe {
+                windows_sys::Win32::Graphics::Gdi::ValidateRect(
+                    window.hwnd.get() as _,
+                    std::ptr::null(),
+                );
+            }
+        }
+    }
+}
+
 impl<T: Panel> NiceEguiApp for App<T> {
     fn build(
         &mut self,
@@ -185,7 +213,8 @@ impl<T: Panel> NiceEguiApp for App<T> {
         self.finish();
         self.gui = None;
     }
-    fn ui(&mut self, ui: &mut Ui, _: &mut nice_plug_egui::Frame) {
+    fn ui(&mut self, ui: &mut Ui, frame: &mut nice_plug_egui::Frame) {
+        begin_frame(frame);
         self.drain();
         self.layout(ui);
     }

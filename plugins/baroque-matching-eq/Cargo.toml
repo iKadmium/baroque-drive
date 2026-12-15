@@ -1,0 +1,25 @@
+[package]
+name = "baroque-matching-eq"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nice-plug.workspace = true
+baroque-ui = { path = "../../crates/baroque-ui" }
+egui = "0.37"
+nice-plug-egui = "0.6"
+rustfft = "6.4"
+rfd = "0.15"
+symphonia = { version = "0.5", features = ["mp3", "aiff"] }
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Load the file dialog's Wayland client dynamically.
+wayland-backend = { version = "0.3", features = ["dlopen"] }
+
+[dev-dependencies]
+serde_json = "1"
