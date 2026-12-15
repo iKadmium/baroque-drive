@@ -4,6 +4,7 @@ GPL-3.0-only audio effects built in Rust with nice-plug.
 
 - [Baroque Brickwall Limiter](plugins/baroque-brickwall-limiter/) ports the stereo Hyrax sample-peak limiter from [Matchering](https://github.com/sergree/matchering) by Sergree.
 - [Baroque Drive](plugins/baroque-drive/) is a vocal distortion effect with gain and output trim.
+- [Baroque Matching EQ](plugins/baroque-matching-eq/) adapts the mid/side matching EQ from [Matchering](https://github.com/sergree/matchering) by Sergree.
 - [Baroque Vocal Compressor](plugins/baroque-vocal-compressor/) combines a gate, compression with automatic makeup gain and output gain.
 
 ## Build

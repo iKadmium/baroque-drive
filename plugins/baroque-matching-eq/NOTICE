@@ -1,0 +1,13 @@
+Baroque Matching EQ
+Adapted from Matchering - Audio Matching and Mastering Python Library
+Copyright (C) 2016-2022 Sergree
+
+Source: https://github.com/sergree/matchering/tree/49ee375df81bfa26d58486580413b7142d8df181
+See matchering/stage_helpers/match_frequencies.py, dsp.py and defaults.py.
+Upstream license: GNU General Public License version 3 or later.
+
+Modified 2026-12-15 by Baroque FX. Ported to Rust with streaming analysis,
+normalized and bounded spectral ratios, interpolated log-frequency smoothing,
+real-time convolution, wet/dry mixing and plugin host integration.
+Distributed under GPL version 3 only. See COPYING for the license and
+warranty disclaimer.

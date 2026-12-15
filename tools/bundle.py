@@ -19,6 +19,7 @@ TARGETS = {
 }
 PLUGINS = {
     "baroque-brickwall-limiter": "BaroqueBrickwallLimiter",
+    "baroque-matching-eq": "BaroqueMatchingEq",
     "baroque-drive": "BaroqueDrive",
     "baroque-vocal-compressor": "BaroqueVocalCompressor",
 }
