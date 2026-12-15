@@ -155,6 +155,18 @@ impl Limiter {
     }
 
     pub fn process(&mut self, left: &mut [f32], right: &mut [f32], gain: f32, ceiling: f32) {
+        self.process_observed(left, right, gain, ceiling, |_, _, _| {});
+    }
+
+    /// Report the driven stereo pair, its aligned output and the linked gain.
+    pub fn process_observed(
+        &mut self,
+        left: &mut [f32],
+        right: &mut [f32],
+        gain: f32,
+        ceiling: f32,
+        mut observe: impl FnMut([f32; 2], [f32; 2], f32),
+    ) {
         for (l, r) in left.iter_mut().zip(right) {
             let audio = [*l * gain, *r * gain];
             let level = audio[0].abs().max(audio[1].abs()).max(ceiling);
@@ -167,6 +179,7 @@ impl Limiter {
             });
             [*l, *r] = [0.; 2];
             if self.delay.len() <= self.radius {
+                observe([0.; 2], [0.; 2], 1.);
                 continue;
             }
             // The trailing peak window is centered on the frame one radius back.
@@ -183,6 +196,9 @@ impl Limiter {
                     let sample = (f64::from(v) * scale) as f32;
                     if sample.is_subnormal() { 0. } else { sample }
                 });
+                observe(frame.audio, [*l, *r], scale as f32);
+            } else {
+                observe([0.; 2], [0.; 2], 1.);
             }
         }
     }
@@ -288,5 +304,36 @@ mod tests {
             .map(|p| (p[0] - p[1]).abs())
             .fold(0., f32::max);
         assert!(max_step < 0.1, "{max_step}");
+    }
+
+    #[test]
+    fn metering_is_aligned_and_does_not_change_audio() {
+        for rate in [44100, 48000, 96000] {
+            let mut plain = Limiter::new(rate as f64);
+            let mut observed = Limiter::new(rate as f64);
+            let mut left = vec![0.; 4096];
+            let mut right = left.clone();
+            right[173] = -1.;
+            left[173] = 0.5;
+            let (mut l, mut r) = (left.clone(), right.clone());
+            plain.process(&mut left, &mut right, 2., 0.5);
+            let mut index = 0;
+            let peak = 173 + plain.latency() as usize;
+            for (a, b) in l.chunks_mut(37).zip(r.chunks_mut(37)) {
+                observed.process_observed(a, b, 2., 0.5, |input, output, scale| {
+                    assert_eq!(output, [left[index], right[index]]);
+                    if index == peak {
+                        assert_eq!(input, [1., -2.]);
+                        assert_eq!(output, [0.25, -0.5]);
+                        assert_eq!(scale, 0.25);
+                    } else {
+                        assert_eq!(input, [0.; 2]);
+                    }
+                    index += 1;
+                });
+            }
+            assert_eq!(index, left.len());
+            assert_eq!((l, r), (left, right));
+        }
     }
 }

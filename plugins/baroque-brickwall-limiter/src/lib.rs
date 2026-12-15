@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 mod dsp;
+mod editor;
+use baroque_dsp::history::HistoryMeter;
+use baroque_ui::editor as ui;
 
 use dsp::Limiter;
 use nice_plug::prelude::*;
@@ -16,6 +19,10 @@ struct Controls {
 struct BaroqueBrickwallLimiter {
     controls: Arc<Controls>,
     limiter: Limiter,
+    display: Arc<ui::Display>,
+    meter: HistoryMeter,
+    generation: usize,
+    rate: u32,
 }
 
 impl Default for BaroqueBrickwallLimiter {
@@ -39,6 +46,10 @@ impl Default for BaroqueBrickwallLimiter {
                 .with_unit(" dB"),
             }),
             limiter: Limiter::new(44100.),
+            display: Arc::default(),
+            meter: HistoryMeter::new(44100),
+            generation: 0,
+            rate: 44100,
         }
     }
 }
@@ -55,7 +66,10 @@ impl Plugin for BaroqueBrickwallLimiter {
         main_output_channels: NonZeroU32::new(2),
         ..AudioIOLayout::const_default()
     }];
-    type Editor = ();
+    type Editor = ui::HistoryEditor<Controls>;
+    fn editor(&mut self, _: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        ui::create(self.controls.clone(), self.display.clone())
+    }
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -70,12 +84,14 @@ impl Plugin for BaroqueBrickwallLimiter {
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         self.limiter = Limiter::new(config.sample_rate as f64);
+        self.rate = config.sample_rate.round() as u32;
         context.set_latency_samples(self.limiter.latency());
         self.reset();
         true
     }
 
     fn reset(&mut self) {
+        self.display.restart();
         self.limiter.reset();
     }
 
@@ -87,12 +103,27 @@ impl Plugin for BaroqueBrickwallLimiter {
     ) -> ProcessStatus {
         if let [left, right] = buffer.as_slice() {
             let linear = |db: f32| 10f32.powf(db / 20.);
-            self.limiter.process(
-                left,
-                right,
-                linear(self.controls.gain.value()),
-                linear(self.controls.ceiling.value()),
-            );
+            let gain = linear(self.controls.gain.value());
+            let ceiling = linear(self.controls.ceiling.value());
+            if let Some(generation) = self.display.active() {
+                if generation != self.generation {
+                    self.meter = HistoryMeter::new(self.rate);
+                    self.generation = generation;
+                }
+                self.limiter.process_observed(
+                    left,
+                    right,
+                    gain,
+                    ceiling,
+                    |input, output, scale| {
+                        if let Some(record) = self.meter.push(input, output, scale) {
+                            self.display.publish(generation, record);
+                        }
+                    },
+                );
+            } else {
+                self.limiter.process(left, right, gain, ceiling);
+            }
         }
         ProcessStatus::Normal
     }

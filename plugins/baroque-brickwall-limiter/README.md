@@ -5,7 +5,13 @@ by Sergree. Copyright (C) 2016-2022 Sergree. Matchering is licensed under
 GPL-3.0-or-later. This Rust adaptation is distributed under GPL-3.0-only.
 See [NOTICE](NOTICE) and [COPYING](../../COPYING).
 
-Use the host's parameter editor. Raise Input Gain to push audio into limiting.
+The resizable editor plots input after gain, output and gain reduction on
+a shared timeline. Drag the violet line to change Ceiling. Double-click the
+line to restore Hyrax's default. Click a numeric value to enter dB directly.
+Freeze holds the graph while audio and live history continue. Hover over the
+plot to inspect peak values in each 5 ms interval.
+
+Raise Input Gain to push audio into limiting.
 Ceiling sets the maximum sample amplitude. Intersample peaks can exceed it.
 
 | Control | Range | Default |
