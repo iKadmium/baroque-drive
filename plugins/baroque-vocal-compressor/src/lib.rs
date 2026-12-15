@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 mod dsp;
 mod editor;
+use baroque_ui::editor as ui;
 
 use dsp::Compressor;
 use nice_plug::prelude::*;
@@ -29,7 +30,7 @@ impl Controls {
 struct BaroqueVocalCompressor {
     controls: Arc<Controls>,
     compressor: Compressor,
-    display: Arc<editor::Display>,
+    display: Arc<ui::Display>,
     meter: dsp::VocalMeter,
     generation: usize,
     rate: u32,
@@ -71,9 +72,9 @@ impl Plugin for BaroqueVocalCompressor {
         main_output_channels: NonZeroU32::new(2),
         ..AudioIOLayout::const_default()
     }];
-    type Editor = nice_plug_egui::EguiEditor<editor::App>;
+    type Editor = ui::HistoryEditor<Controls>;
     fn editor(&mut self, _: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        editor::create(self.controls.clone(), self.display.clone())
+        ui::create(self.controls.clone(), self.display.clone())
     }
     type SysExMessage = ();
     type BackgroundTask = ();

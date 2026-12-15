@@ -17,7 +17,11 @@ TARGETS = {
     "x86_64-apple-darwin": ("macos-x64", "MacOS"),
     "aarch64-apple-darwin": ("macos-arm64", "MacOS"),
 }
-PLUGINS = {"baroque-drive": "BaroqueDrive", "baroque-vocal-compressor": "BaroqueVocalCompressor"}
+PLUGINS = {
+    "baroque-brickwall-limiter": "BaroqueBrickwallLimiter",
+    "baroque-drive": "BaroqueDrive",
+    "baroque-vocal-compressor": "BaroqueVocalCompressor",
+}
 
 
 def bundle(source, folder, slug, name, version, platform, arch, fmt):
@@ -75,6 +79,9 @@ def main():
                 for path in paths:
                     tar.add(path, arcname=path.name)
                 tar.add("COPYING")
+                notice = Path("plugins") / slug / "NOTICE"
+                if notice.is_file():
+                    tar.add(notice, arcname="NOTICE")
             for path in paths:
                 dest = out / path.name
                 if dest.is_dir():

@@ -138,6 +138,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "baroque-brickwall-limiter"
+version = "0.1.0"
+dependencies = [
+ "baroque-dsp",
+ "baroque-ui",
+ "egui",
+ "nice-plug",
+]
+
+[[package]]
 name = "baroque-drive"
 version = "0.1.0"
 dependencies = [
@@ -154,7 +164,10 @@ name = "baroque-ui"
 version = "0.1.0"
 dependencies = [
  "baroque-dsp",
+ "crossbeam-queue",
  "egui",
+ "nice-plug",
+ "nice-plug-egui",
 ]
 
 [[package]]
@@ -163,10 +176,8 @@ version = "0.1.0"
 dependencies = [
  "baroque-dsp",
  "baroque-ui",
- "crossbeam-queue",
  "egui",
  "nice-plug",
- "nice-plug-egui",
 ]
 
 [[package]]

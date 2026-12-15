@@ -1,0 +1,13 @@
+Baroque Brickwall Limiter
+Based on Matchering's Hyrax limiter by Sergree.
+Matchering - Audio Matching and Mastering Python Library
+Copyright (C) 2016-2022 Sergree
+
+Source: https://github.com/sergree/matchering/tree/49ee375df81bfa26d58486580413b7142d8df181
+See matchering/limiter/hyrax.py, defaults.py, dsp.py and utils.py.
+Upstream license: GNU General Public License version 3 or later.
+
+Modified 2026-12-15 by Baroque FX. Ported from Python to Rust for
+real-time stereo processing with finite lookahead and host integration.
+This distribution uses GPL version 3. See COPYING for the license and
+warranty disclaimer.
