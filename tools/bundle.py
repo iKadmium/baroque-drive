@@ -18,6 +18,7 @@ TARGETS = {
     "aarch64-apple-darwin": ("macos-arm64", "MacOS"),
 }
 PLUGINS = {
+    "baroque-delay": "BaroqueDelay",
     "baroque-brickwall-limiter": "BaroqueBrickwallLimiter",
     "baroque-matching-eq": "BaroqueMatchingEq",
     "baroque-drive": "BaroqueDrive",

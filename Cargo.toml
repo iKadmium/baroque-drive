@@ -4,6 +4,7 @@ members = [
     "crates/baroque-dsp",
     "crates/baroque-ui",
     "plugins/baroque-brickwall-limiter",
+    "plugins/baroque-delay",
     "plugins/baroque-drive",
     "plugins/baroque-matching-eq",
     "plugins/baroque-vocal-compressor",
