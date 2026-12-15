@@ -37,6 +37,11 @@ impl LookaheadLimiter {
     }
 
     pub fn process(&mut self, input: [f32; 2]) -> [f32; 2] {
+        self.process_with_gain(input).0
+    }
+
+    /// The gain is the smoothed multiplier applied to this delayed frame.
+    pub fn process_with_gain(&mut self, input: [f32; 2]) -> ([f32; 2], f32) {
         let peak = input[0].abs().max(input[1].abs());
         let target = CEILING / CEILING.max(self.peaks.push(peak));
         self.sum += f64::from(target) - f64::from(self.gains[self.slot]);
@@ -44,7 +49,7 @@ impl LookaheadLimiter {
         let gain = (self.sum / self.latency() as f64) as f32;
         let delayed = std::mem::replace(&mut self.delay[self.slot], input);
         self.slot = (self.slot + 1) % self.latency();
-        delayed.map(|x| x * gain)
+        (delayed.map(|x| x * gain), gain)
     }
 }
 

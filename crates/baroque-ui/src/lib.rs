@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod editor;
+pub mod spectrum;
 use baroque_dsp::history::Record;
 use egui::*;
 use std::collections::VecDeque;
@@ -20,6 +21,7 @@ const CAP: usize = 6000;
 pub enum Plot {
     Gate,
     Ceiling,
+    Drive,
 }
 
 pub struct History {
@@ -72,16 +74,24 @@ impl History {
             };
         }
     }
+    fn input_color(&self) -> Color32 {
+        if self.plot == Plot::Drive {
+            VIOLET
+        } else {
+            COLORS[0]
+        }
+    }
     pub fn legend(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = if ui.available_width() < 460. { 6. } else { 26. };
+            let input = self.input_color();
             for i in 0..4 {
-                if self.plot == Plot::Ceiling && i == 1 {
+                if self.plot != Plot::Gate && i == 1 {
                     continue;
                 }
                 ui.checkbox(
                     &mut self.visible[i],
-                    RichText::new(NAMES[i]).color(COLORS[i]),
+                    RichText::new(NAMES[i]).color(if i == 0 { input } else { COLORS[i] }),
                 );
             }
         });
@@ -89,12 +99,29 @@ impl History {
 
     pub fn graph(&self, ui: &mut Ui, threshold: &mut f32, default: f32) -> Response {
         let size = vec2(ui.available_width(), (ui.available_height() - 82.).max(84.));
-        let (outer, _) = ui.allocate_exact_size(size, Sense::hover());
+        self.graph_sized(ui, threshold, default, size)
+    }
+    pub fn graph_sized(
+        &self,
+        ui: &mut Ui,
+        threshold: &mut f32,
+        default: f32,
+        size: Vec2,
+    ) -> Response {
+        let drive = self.plot == Plot::Drive;
+        let reduction_step = if drive { 8 } else { 5 };
+        let (outer, hover) = ui.allocate_exact_size(size, Sense::hover());
         let rect = outer.shrink2(vec2(if outer.width() < 500. { 30. } else { 46. }, 22.));
         let p = ui.painter();
         let limiter = self.plot == Plot::Ceiling;
         // Leave headroom above full scale to show peaks entering the limiter.
-        let (top, step) = if limiter { (12, 6) } else { (0, 10) };
+        let (top, step) = if drive {
+            (12, 12)
+        } else if limiter {
+            (12, 6)
+        } else {
+            (0, 10)
+        };
         let span = (6 * step) as f32;
         let y = |db: f32| rect.top() + rect.height() * ((top as f32 - db) / span).clamp(0., 1.);
         let label = |at, anchor, text: String, color| {
@@ -122,7 +149,7 @@ impl History {
                 label(
                     pos2(rect.right() + 8., h),
                     Align2::LEFT_CENTER,
-                    format!("{}", 5 * i),
+                    format!("{}", reduction_step * i),
                     AMBER,
                 );
             }
@@ -181,7 +208,7 @@ impl History {
                     y(peak[0])..=rect.bottom(),
                     Stroke::new(
                         rect.width() / width as f32 + 0.1,
-                        COLORS[0].gamma_multiply(0.45),
+                        self.input_color().gamma_multiply(0.45),
                     ),
                 );
             }
@@ -190,7 +217,8 @@ impl History {
                     continue;
                 }
                 let height = if i == 3 {
-                    rect.top() + rect.height() * (peak[i] / 30.).clamp(0., 1.)
+                    rect.top()
+                        + rect.height() * (peak[i] / (6 * reduction_step) as f32).clamp(0., 1.)
                 } else {
                     y(peak[i])
                 };
@@ -207,54 +235,61 @@ impl History {
                 p.circle_filled(pos2(x, rect.top()), 3., Color32::from_rgb(255, 98, 109));
             }
         }
-        let hit_y = y(*threshold);
-        let mut response = ui
-            .interact(
-                Rect::from_center_size(pos2(rect.center().x, hit_y), vec2(rect.width(), 16.)),
-                ui.scope_id().with("threshold"),
-                Sense::click_and_drag(),
-            )
-            .on_hover_cursor(CursorIcon::ResizeVertical);
-        if response.dragged()
-            && let Some(pos) = response.interact_pointer_pos()
-        {
-            let db = (top as f32 - span * (pos.y - rect.top()) / rect.height())
-                .clamp(if limiter { -24. } else { -80. }, 0.);
-            let next = (db * 10.).round() / 10.;
-            if *threshold != next {
-                *threshold = next;
+        let response = if drive {
+            hover
+        } else {
+            let hit_y = y(*threshold);
+            let mut response = ui
+                .interact(
+                    Rect::from_center_size(pos2(rect.center().x, hit_y), vec2(rect.width(), 16.)),
+                    ui.scope_id().with("threshold"),
+                    Sense::click_and_drag(),
+                )
+                .on_hover_cursor(CursorIcon::ResizeVertical);
+            if response.dragged()
+                && let Some(pos) = response.interact_pointer_pos()
+            {
+                let db = (top as f32 - span * (pos.y - rect.top()) / rect.height())
+                    .clamp(if limiter { -24. } else { -80. }, 0.);
+                let next = (db * 10.).round() / 10.;
+                if *threshold != next {
+                    *threshold = next;
+                    response.mark_changed();
+                }
+            }
+            if response.double_clicked() {
+                *threshold = default;
                 response.mark_changed();
             }
-        }
-        if response.double_clicked() {
-            *threshold = default;
-            response.mark_changed();
-        }
-        let line = y(*threshold);
-        p.extend(Shape::dashed_line(
-            &[pos2(rect.left(), line), pos2(rect.right(), line)],
-            Stroke::new(1.5, VIOLET),
-            6.,
-            4.,
-        ));
-        p.circle_filled(pos2(rect.left() + 5., line), 5., VIOLET);
-        let caption = if limiter {
-            format!("Ceiling {:.3} dB", *threshold)
-        } else if *threshold <= -80. {
-            "Gate off".into()
-        } else {
-            format!("Gate {:.1} dB", *threshold)
+            let line = y(*threshold);
+            p.extend(Shape::dashed_line(
+                &[pos2(rect.left(), line), pos2(rect.right(), line)],
+                Stroke::new(1.5, VIOLET),
+                6.,
+                4.,
+            ));
+            p.circle_filled(pos2(rect.left() + 5., line), 5., VIOLET);
+            let caption = if limiter {
+                format!("Ceiling {:.3} dB", *threshold)
+            } else if *threshold <= -80. {
+                "Gate off".into()
+            } else {
+                format!("Gate {:.1} dB", *threshold)
+            };
+            let text = p.layout_no_wrap(caption, FontId::monospace(11.), VIOLET);
+            let corner = pos2(rect.left() + 14., line - 4. - text.size().y);
+            p.rect_filled(
+                Rect::from_min_size(corner, text.size()).expand(2.),
+                2.,
+                Color32::from_rgb(16, 17, 20),
+            );
+            p.galley(corner, text, VIOLET);
+            response
         };
-        let text = p.layout_no_wrap(caption, FontId::monospace(11.), VIOLET);
-        let corner = pos2(rect.left() + 14., line - 4. - text.size().y);
-        p.rect_filled(
-            Rect::from_min_size(corner, text.size()).expand(2.),
-            2.,
-            Color32::from_rgb(16, 17, 20),
-        );
-        p.galley(corner, text, VIOLET);
         let short = outer.width() < 760.;
-        let mut status = if limiter {
+        let mut status = if drive {
+            "Level (dBFS) / Gain reduction (dB)"
+        } else if limiter {
             "Input after gain (dBFS) / Reduction (dB)"
         } else if outer.width() < 500. {
             "Level (dBFS) / Reduction incl. gate (dB)"

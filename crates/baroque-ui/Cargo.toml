@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+rustfft = "6.4"
 baroque-dsp.workspace = true
 egui = { version = "0.37", features = ["default_fonts"] }
 nice-plug.workspace = true

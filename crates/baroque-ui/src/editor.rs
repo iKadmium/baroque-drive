@@ -33,6 +33,34 @@ impl Default for Display {
     }
 }
 impl Display {
+    pub fn repaint(&self) -> RepaintNotifier {
+        self.repaint.clone()
+    }
+    pub fn open(&self) {
+        self.restart();
+        self.open.store(true, Relaxed);
+    }
+    pub fn close(&self) {
+        self.open.store(false, Relaxed);
+    }
+    pub fn drain(&self, history: &mut History, epoch_id: &mut usize) {
+        let generation = self.generation.load(Relaxed);
+        if *epoch_id != generation {
+            *epoch_id = generation;
+            history.clear();
+        }
+        for _ in 0..self.queue.capacity() {
+            let Some((epoch, r, gaps)) = self.queue.pop() else {
+                break;
+            };
+            if generation == epoch {
+                for _ in 0..gaps {
+                    history.push(None);
+                }
+                history.push(Some(r));
+            }
+        }
+    }
     pub fn restart(&self) {
         self.generation.fetch_add(1, Relaxed);
         self.lost.store(0, Relaxed);
@@ -151,22 +179,7 @@ impl<T: Panel> App<T> {
         }
     }
     fn drain(&mut self) {
-        let generation = self.display.generation.load(Relaxed);
-        if self.generation != generation {
-            self.generation = generation;
-            self.history.clear();
-        }
-        for _ in 0..self.display.queue.capacity() {
-            let Some((epoch, r, gaps)) = self.display.queue.pop() else {
-                break;
-            };
-            if generation == epoch {
-                for _ in 0..gaps {
-                    self.history.push(None);
-                }
-                self.history.push(Some(r));
-            }
-        }
+        self.display.drain(&mut self.history, &mut self.generation);
     }
 }
 
@@ -201,15 +214,14 @@ impl<T: Panel> NiceEguiApp for App<T> {
         _: &mut nice_plug_egui::Frame,
     ) -> Result<(), baseview::HandlerError> {
         self.gui = Some(gui);
-        self.display.restart();
-        self.display.open.store(true, Relaxed);
+        self.display.open();
         Ok(())
     }
     fn resized(&mut self, _: baseview::WindowSize) {
         self.display.repaint.request_repaint();
     }
     fn editor_closed(&mut self) {
-        self.display.open.store(false, Relaxed);
+        self.display.close();
         self.finish();
         self.gui = None;
     }
