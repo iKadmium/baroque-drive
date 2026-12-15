@@ -1,9 +1,16 @@
 [workspace]
 resolver = "3"
-members = ["crates/baroque-dsp", "crates/baroque-ui", "plugins/baroque-brickwall-limiter", "plugins/baroque-drive", "plugins/baroque-matching-eq", "plugins/baroque-vocal-compressor"]
+members = [
+    "crates/baroque-dsp",
+    "crates/baroque-ui",
+    "plugins/baroque-brickwall-limiter",
+    "plugins/baroque-drive",
+    "plugins/baroque-matching-eq",
+    "plugins/baroque-vocal-compressor",
+]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-only"
 
