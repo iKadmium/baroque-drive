@@ -2,6 +2,7 @@
 mod dsp;
 mod editor;
 mod file;
+mod spectrum;
 #[cfg(test)]
 mod tests;
 use dsp::{Analyzer, Engine, Profile};
@@ -44,10 +45,12 @@ struct Controls {
     state: Mutex<State>,
     capture: Mutex<Option<Analyzer>>,
     rate: AtomicUsize,
+    display: spectrum::Display,
 }
 struct BaroqueMatchingEq {
     controls: Arc<Controls>,
     engine: Engine,
+    tap: spectrum::Tap,
     revision: usize,
 }
 impl Default for BaroqueMatchingEq {
@@ -60,8 +63,10 @@ impl Default for BaroqueMatchingEq {
                 state: Mutex::default(),
                 capture: Mutex::default(),
                 rate: 44100.into(),
+                display: Default::default(),
             }),
             engine: Engine::new(44100.),
+            tap: Default::default(),
             revision: usize::MAX,
         }
     }
@@ -97,6 +102,7 @@ impl Plugin for BaroqueMatchingEq {
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         self.engine = Engine::new(config.sample_rate);
+        self.tap.reset();
         self.engine.set_filter(None);
         self.controls
             .rate
@@ -106,6 +112,7 @@ impl Plugin for BaroqueMatchingEq {
         true
     }
     fn reset(&mut self) {
+        self.tap.reset();
         self.engine.reset()
     }
     fn process(
@@ -126,10 +133,19 @@ impl Plugin for BaroqueMatchingEq {
             {
                 analyzer.capture(self.engine.rate, left, right);
             }
+            let display = &self.controls.display;
+            let visible = display.active.load(Relaxed);
+            if !visible {
+                self.tap.reset()
+            }
             for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+                let input = self.engine.delayed_input();
                 [*l, *r] = self
                     .engine
                     .tick(*l, *r, self.controls.wet.smoothed.next() * 0.01);
+                if visible {
+                    self.tap.push(display, self.engine.rate, input, [*l, *r]);
+                }
             }
         }
         ProcessStatus::Tail((dsp::N * 2) as u32)

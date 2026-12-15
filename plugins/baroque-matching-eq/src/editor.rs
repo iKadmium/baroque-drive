@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+use super::spectrum::{FLOOR, Spectrum};
 use super::{Analyzer, Controls, Profile, Relaxed};
 use baroque_ui::{MINT, VIOLET};
 use egui::*;
@@ -38,7 +39,7 @@ fn start_load() -> Result<JoinHandle<LoadResult>, String> {
 }
 
 pub struct App {
-    repaint: RepaintNotifier,
+    spectrum: Spectrum,
     controls: Arc<Controls>,
     gui: Option<GuiContext>,
     loading: Option<JoinHandle<LoadResult>>,
@@ -55,11 +56,10 @@ impl Drop for App {
 }
 
 pub fn create(controls: Arc<Controls>) -> Option<EguiEditor<App>> {
-    let repaint = RepaintNotifier::new();
     baroque_ui::editor::resizable(
-        repaint.clone(),
+        controls.display.repaint.clone(),
         App {
-            repaint,
+            spectrum: Default::default(),
             controls,
             gui: None,
             loading: None,
@@ -76,13 +76,19 @@ impl NiceEguiApp for App {
         _: &mut nice_plug_egui::Frame,
     ) -> Result<(), baseview::HandlerError> {
         self.gui = Some(gui);
-        self.repaint.request_repaint();
+        self.controls
+            .display
+            .active
+            .store(self.spectrum.visible.contains(&true), Relaxed);
+        self.controls.display.repaint.request_repaint();
         Ok(())
     }
     fn resized(&mut self, _: baseview::WindowSize) {
-        self.repaint.request_repaint();
+        self.controls.display.repaint.request_repaint();
     }
     fn editor_closed(&mut self) {
+        self.controls.display.active.store(false, Relaxed);
+        self.spectrum.clear();
         self.gui = None
     }
     fn ui(&mut self, ui: &mut Ui, frame: &mut nice_plug_egui::Frame) {
@@ -188,10 +194,38 @@ impl App {
         ui.horizontal(|ui| {
             ui.colored_label(MINT, "Mid");
             ui.colored_label(VIOLET, "Side");
-            ui.weak("Correction  /  dB");
+            ui.weak("dB");
+            ui.separator();
+            for (i, (name, color)) in [("Input", INPUT), ("Output", OUTPUT)]
+                .into_iter()
+                .enumerate()
+            {
+                if ui
+                    .toggle_value(
+                        &mut self.spectrum.visible[i],
+                        RichText::new(name).color(color),
+                    )
+                    .changed()
+                {
+                    self.spectrum.levels[i].fill(FLOOR);
+                    c.display
+                        .active
+                        .store(self.spectrum.visible.contains(&true), Relaxed);
+                }
+            }
+            ui.weak("dBFS");
         });
+        self.spectrum.update(&c.display);
+        if let Some(last) = self.spectrum.last {
+            let timeout = Duration::from_millis(200);
+            if let Some(delay) = timeout.checked_sub(last.elapsed()) {
+                ui.ctx().request_repaint_after(delay);
+            } else {
+                self.spectrum.clear()
+            }
+        }
         let curve = c.state.lock().unwrap().curve.clone();
-        graph(ui, curve.as_ref(), compact);
+        graph(ui, curve.as_ref(), compact, &self.spectrum);
         ui.horizontal(|ui| {
             ui.label("Wetness");
             let mut value = c.wet.value();
@@ -213,7 +247,10 @@ impl App {
     }
 }
 
-fn graph(ui: &mut Ui, curve: Option<&Profile>, compact: bool) {
+const INPUT: Color32 = Color32::from_rgb(108, 183, 255);
+const OUTPUT: Color32 = baroque_ui::AMBER;
+
+fn graph(ui: &mut Ui, curve: Option<&Profile>, compact: bool, spectrum: &Spectrum) {
     let (rect, _) = ui.allocate_exact_size(
         vec2(
             ui.available_width(),
@@ -251,6 +288,19 @@ fn graph(ui: &mut Ui, curve: Option<&Profile>, compact: bool) {
             Color32::GRAY,
         );
     }
+    if spectrum.visible.contains(&true) {
+        for db in [0, -48, -96] {
+            let y = plot.top() + plot.height() * db as f32 / FLOOR;
+            painter.text(
+                pos2(plot.right() + 5., y),
+                Align2::LEFT_CENTER,
+                db.to_string(),
+                FontId::monospace(10.),
+                Color32::from_gray(155),
+            );
+        }
+        draw_spectrum(&painter, plot, spectrum);
+    }
     if let Some(p) = curve {
         for (band, color) in p.bands.iter().zip([MINT, VIOLET]) {
             let points = band
@@ -271,13 +321,60 @@ fn graph(ui: &mut Ui, curve: Option<&Profile>, compact: bool) {
     }
 }
 
+// Keep the strongest bin in each horizontal pixel so narrow peaks
+// remain visible at small editor sizes.
+fn draw_spectrum(painter: &Painter, plot: Rect, spectrum: &Spectrum) {
+    if spectrum.rate == 0. {
+        return;
+    }
+    let painter = painter.with_clip_rect(plot.intersect(painter.clip_rect()));
+    for (idx, color) in [INPUT, OUTPUT].into_iter().enumerate() {
+        if !spectrum.visible[idx] {
+            continue;
+        }
+        let mut points: Vec<Pos2> = Vec::new();
+        for (bin, db) in spectrum.levels[idx].iter().enumerate().skip(1) {
+            let hz = bin as f32 * spectrum.rate / crate::dsp::N as f32;
+            if !(20.0..=20000.).contains(&hz) {
+                continue;
+            }
+            let x = (plot.left() + plot.width() * (hz / 20.).log10() / 3.).round();
+            let y = plot.top() + plot.height() * db.min(0.) / FLOOR;
+            if let Some(last) = points.last_mut()
+                && last.x == x
+            {
+                last.y = last.y.min(y);
+            } else {
+                points.push(pos2(x, y))
+            }
+        }
+        if idx == 0 {
+            let mut mesh = Mesh::default();
+            for (i, p) in points.iter().enumerate() {
+                let j = 2 * i as u32;
+                mesh.colored_vertex(*p, color.gamma_multiply(0.32));
+                mesh.colored_vertex(pos2(p.x, plot.bottom()), color.gamma_multiply(0.04));
+                if i > 0 {
+                    mesh.add_triangle(j - 2, j - 1, j);
+                    mesh.add_triangle(j, j - 1, j + 1);
+                }
+            }
+            painter.add(mesh);
+        }
+        painter.add(Shape::line(
+            points,
+            Stroke::new(if idx == 0 { 2.5 } else { 1.3 }, color),
+        ));
+    }
+}
+
 #[test]
 fn host_resizes_fit_and_idle_repaints_stop() {
     let plugin = super::BaroqueMatchingEq::default();
     let mut app = App {
         controls: plugin.controls,
         gui: None,
-        repaint: RepaintNotifier::new(),
+        spectrum: Default::default(),
         loading: None,
         error: String::new(),
     };

@@ -16,6 +16,19 @@ Save the project to retain the spectra and curve. The original audio is not
 embedded and the reference file is no longer needed. Replacing either analysis
 recalculates the match. The previous match stays active during capture.
 
+## Live spectrum
+
+The blue shaded trace shows the input and the amber line shows the output
+after Wetness. Click **Input** or **Output** to hide or show either trace.
+They share the frequency axis with the correction curves. Read spectrum
+levels on the right (?96 to 0 dBFS) and EQ gain on the left (?12 dB).
+
+The display aligns input with output using the existing plugin delay. It
+uses a 4096-sample Hann window and averages left and right power so opposite
+polarities do not cancel. A full-scale sine centered on an FFT bin in both
+channels reads 0 dBFS. Display analysis runs in the editor independently
+of reference matching and capture.
+
 ## Adaptation
 
 Like Matchering, the plugin averages magnitudes of non-overlapping 4096-sample

@@ -235,6 +235,11 @@ impl Engine {
             self.forward.process_with_scratch(h, &mut self.scratch);
         }
     }
+    /// Input aligned with the output of the next tick.
+    pub fn delayed_input(&self) -> [f32; 2] {
+        self.dry[self.delay]
+    }
+
     pub fn tick(&mut self, l: f32, r: f32, wet: f32) -> [f32; 2] {
         let [m, s] = self.output[self.pos];
         let dry = std::mem::replace(&mut self.dry[self.delay], [l, r]);
