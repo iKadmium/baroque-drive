@@ -2,6 +2,7 @@
 
 GPL-3.0-only audio effects built in Rust with nice-plug.
 
+- [Baroque Brickwall Limiter](plugins/baroque-brickwall-limiter/) ports the stereo Hyrax sample-peak limiter from [Matchering](https://github.com/sergree/matchering) by Sergree.
 - [Baroque Drive](plugins/baroque-drive/) is a vocal distortion effect with gain and output trim.
 - [Baroque Vocal Compressor](plugins/baroque-vocal-compressor/) combines a gate, compression with automatic makeup gain and output gain.
 
@@ -23,7 +24,7 @@ signed and are not notarized.
 
 The Rust plugins have new identifiers. Existing DAW sessions still need the
 old DPF plugins. Keep those binaries separate from the Rust installation.
-To compare Drive with DPF and check CLAP/VST3 agreement for both effects, run `python3 tools/compare_ports.py --cpp PATH`
+To compare Drive with DPF and check CLAP/VST3 agreement for Drive and Vocal Compressor, run `python3 tools/compare_ports.py --cpp PATH`
 with a directory containing the archived Drive DPF CLAP and Linux hph under
 `build-dev/hph/hph`.
 

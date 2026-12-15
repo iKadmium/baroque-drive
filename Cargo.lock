@@ -138,6 +138,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "baroque-brickwall-limiter"
+version = "0.1.0"
+dependencies = [
+ "baroque-dsp",
+ "nice-plug",
+]
+
+[[package]]
 name = "baroque-drive"
 version = "0.1.0"
 dependencies = [
