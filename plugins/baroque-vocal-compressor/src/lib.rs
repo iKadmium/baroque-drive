@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 mod dsp;
+mod editor;
 
 use dsp::Compressor;
 use nice_plug::prelude::*;
@@ -28,6 +29,10 @@ impl Controls {
 struct BaroqueVocalCompressor {
     controls: Arc<Controls>,
     compressor: Compressor,
+    display: Arc<editor::Display>,
+    meter: dsp::VocalMeter,
+    generation: usize,
+    rate: u32,
 }
 
 impl Default for BaroqueVocalCompressor {
@@ -46,6 +51,10 @@ impl Default for BaroqueVocalCompressor {
                     .with_unit(" dB"),
             }),
             compressor: Compressor::new(44100.),
+            display: Arc::default(),
+            meter: dsp::VocalMeter::new(44100),
+            generation: 0,
+            rate: 44100,
         }
     }
 }
@@ -62,7 +71,10 @@ impl Plugin for BaroqueVocalCompressor {
         main_output_channels: NonZeroU32::new(2),
         ..AudioIOLayout::const_default()
     }];
-    type Editor = ();
+    type Editor = nice_plug_egui::EguiEditor<editor::App>;
+    fn editor(&mut self, _: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.controls.clone(), self.display.clone())
+    }
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -77,12 +89,14 @@ impl Plugin for BaroqueVocalCompressor {
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         self.compressor = Compressor::new(config.sample_rate as f64);
+        self.rate = config.sample_rate.round() as u32;
         context.set_latency_samples(dsp::LATENCY as u32);
         self.reset();
         true
     }
 
     fn reset(&mut self) {
+        self.display.restart();
         self.compressor.reset(self.controls.db());
     }
 
@@ -93,7 +107,21 @@ impl Plugin for BaroqueVocalCompressor {
         _: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         if let [left, right] = buffer.as_slice() {
-            self.compressor.process(left, right, self.controls.db());
+            let db = self.controls.db();
+            if let Some(generation) = self.display.active() {
+                if self.generation != generation {
+                    self.meter = dsp::VocalMeter::new(self.rate);
+                    self.generation = generation;
+                }
+                self.compressor
+                    .process_observed(left, right, db, |input, output, gain| {
+                        if let Some(record) = self.meter.push(input, output, gain) {
+                            self.display.publish(generation, record);
+                        }
+                    });
+            } else {
+                self.compressor.process(left, right, db);
+            }
         }
         ProcessStatus::Normal
     }

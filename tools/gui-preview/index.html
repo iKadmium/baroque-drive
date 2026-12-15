@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baroque ? Vocal Compressor ? local preview</title>
+<style>
+*{box-sizing:border-box}
+body{background:#070809;color:#ebedf0;font:15px system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+main{width:min(100%,960px);background:#101114;border:1px solid #27292f;container-type:inline-size}
+header,nav,footer,label{display:flex;align-items:center}
+header{border-bottom:1px solid #393b42;gap:2cqw;padding:2cqw 2.6cqw}
+header strong{font-size:2.45cqw;white-space:nowrap}
+.brand{letter-spacing:.31em;font-size:2.1cqw;border-right:1px solid #62666d;padding-right:2cqw}
+label{gap:.7em;font-size:max(10px,1.5cqw);text-transform:uppercase;letter-spacing:.05em;cursor:pointer}
+select,input{color:inherit;background:transparent;border:none;font:inherit}
+select{margin-left:auto;color-scheme:dark;font-size:max(12px,1.8cqw);cursor:pointer}
+option{background:#191b20}
+nav{justify-content:center;gap:3.4cqw;padding:1.9cqw 0 .7cqw}
+input[type=checkbox]{appearance:none;margin:0;width:1.28em;height:1.28em;border-radius:3px;border:1.5px solid var(--ink,#8a909d);cursor:pointer}
+input:checked{background:var(--ink,#eee)}
+input:checked:after{display:block;content:"";width:.56em;height:.28em;transform:rotate(-45deg);border:solid #101114;border-width:0 0 2px 2px;margin:.23em auto}
+canvas{width:100%;height:39cqw;display:block;touch-action:none}
+output{display:block;min-height:3.6cqw;text-align:center;color:#bac2cd;font-size:max(10px,1.45cqw)}
+footer{border-top:1px solid #393b42;padding:2.3cqw 0 2.7cqw}
+section{padding:0 3cqw;width:33.333%}
+section+section{border-left:1px solid #3a3c43}
+section label{color:#b8bcc6;font-weight:600}
+input.value{font-weight:550;font-size:3cqw;width:100%;margin:.6cqw 0 1cqw;padding:0}
+input[type=range]{appearance:none;width:100%;height:18px;margin:0;cursor:pointer;background:linear-gradient(to right,var(--ink) var(--pct),#434650 var(--pct)) center/100% 4px no-repeat}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:18px;background:var(--ink);border:2px solid #101114;border-radius:3px}
+input[type=range]::-moz-range-thumb{width:12px;height:16px;background:var(--ink);border:2px solid #101114;border-radius:3px}
+:focus-visible{outline:2px solid #caf4ea;outline-offset:3px}
+@media(max-width:520px){nav{gap:1.6cqw}label{font-size:9px;gap:.3em}canvas{height:52cqw}}
+</style>
+<main>
+<header><span class="brand">BAROQUE</span><strong>Vocal Compressor</strong>
+<select id="duration" aria-label="History length"><option value="2">2 s</option><option selected value="6">6 s</option><option value="12">12 s</option><option value="30">30 s</option></select>
+<label><input id="freeze" type="checkbox">Freeze</label></header>
+<nav aria-label="Visible traces"></nav>
+<canvas aria-label="Level and gain reduction history"></canvas>
+<output>Loading local vocal?</output>
+<footer></footer>
+</main>
+<script>
+'use strict';
+const find = q => document.querySelector(q);
+const canvas=find('canvas'), ctx=canvas.getContext('2d'), readout=find('output');
+const duration=find('#duration'), freeze=find('#freeze');
+const names=['Input','Compressed','Output','Gain reduction'];
+const colors=['#8596af','#c1a2ff','#64eac6','#ffbb61'];
+const values=[-42,-18,-3], controls=[];
+const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
+let dirty=true, mouse=null, plot, frozen=null;
+const switches=names.map((name,i)=>{
+    const label=document.createElement('label');
+    if(i===3)label.title='Gate and compressor attenuation before makeup and output gain';
+    label.style.setProperty('--ink',colors[i]);
+    const box=document.createElement('input');
+    box.type='checkbox';
+    box.checked=true;
+    try { box.checked=localStorage.getItem('baroque.'+i)!=='false'; } catch {}
+    box.onchange=()=>{
+        dirty=true;
+        try { localStorage.setItem('baroque.'+i,box.checked); } catch {}
+    };
+    label.append(box,name);
+    find('nav').append(label);
+    return box;
+});
+['Gate','Compression','Gain'].forEach((name,i)=>{
+    const section=document.createElement('section');
+    section.style.setProperty('--ink',colors[[1,3,2][i]]);
+    const min=i===0?-80:-36;
+    section.innerHTML='<label for="p'+i+'">'+name+'</label><input class="value" aria-label="'+name+' in dB"><input type="range" id="p'+i+'" min="'+min+'" max="0" step="0.1">';
+    find('footer').append(section);
+    const [field,slider]=section.querySelectorAll('input');
+    // Compression increases as the signed DSP value becomes more negative.
+    const compression=name==='Compression';
+    if(compression){
+        slider.min=0;
+        slider.max=-min;
+    }
+    function set(value){
+        if(Number.isFinite(value)) values[i]=Math.round(clamp(value,min,0)*10)/10;
+        slider.value=compression ? -values[i] : values[i];
+        field.value=values[i]===-80?'Off':values[i].toFixed(1)+' dB';
+        slider.setAttribute('aria-valuetext',field.value);
+        const fraction=(slider.valueAsNumber-slider.min)/(slider.max-slider.min);
+        section.style.setProperty('--pct',100*fraction+'%');
+        dirty=true;
+    }
+    controls.push(set);
+    set(values[i]);
+    slider.oninput=()=>set(compression ? -slider.valueAsNumber : slider.valueAsNumber);
+    slider.ondblclick=()=>set(i===0?-80:0);
+    field.onfocus=()=>{field.value=values[i];field.select()};
+    field.onblur=()=>set(field.value.trim().toLowerCase()==='off' && i===0?-80:parseFloat(field.value));
+    field.onkeydown=e=>{
+        if(e.key==='Escape') field.value=values[i];
+        if(['Escape','Enter'].includes(e.key)) field.blur();
+    };
+});
+const frames=6000, data=new Float32Array(frames*4);
+let cursor=0;
+const db=x=>20*Math.log10(Math.max(x,1e-6));
+function add(wasm){
+    const ptr=wasm.advance(...values);
+    const a=new Float32Array(wasm.memory.buffer,ptr,4);
+    for(let j=0;j<4;j++) data[cursor*4+j]=j===3?-db(1-a[j]):db(a[j]);
+    cursor=(cursor+1)%frames;
+}
+freeze.onchange=()=>{
+    frozen=freeze.checked?{data:data.slice(),cursor}:null;
+    dirty=true;
+};
+duration.onchange=()=>dirty=true;
+new ResizeObserver(()=>dirty=true).observe(canvas);
+function draw(){
+    const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio;
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+        canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    const font=Math.max(10,w*.016), l=Math.ceil(3.6*font), r=w-l, t=font*2, b=h-2.3*font;
+    const sec=+duration.value, n=sec*200;
+    const active=switches.map(s=>s.checked);
+    const source=frozen||{data,cursor};
+    const idx=i=>4*((source.cursor+frames-n+i)%frames);
+    const y=db=>t+(b-t)*clamp(-db/60,0,1);
+    const gateY=y(values[0]);
+    plot={l,r,t,b,gateY};
+    function text(str,x,y,color='#b0b7c4',align='center'){
+        ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(str,x,y);
+    }
+    function line(x1,y1,x2,y2,c){
+        ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=c;ctx.lineWidth=1;ctx.stroke();
+    }
+    ctx.font=font+'px system-ui';
+    text('dBFS',l-8,font*.7,undefined,'right');
+    if(active[3])text('GR dB',r+5,font*.7,colors[3],'left');
+    for(let i=0;i<=5;i++){
+        const yy=y(-12*i);
+        line(l,yy,r,yy,'#333840');
+        text(-12*i,l-9,yy,undefined,'right');
+        if(active[3])text(6*i,r+9,yy,colors[3],'left');
+    }
+    const divisions=sec===2?4:6;
+    for(let i=0;i<=divisions;i++){
+        const x=l+(r-l)*i/divisions;
+        line(x,t,x,b,'#252932');
+        text(i===divisions?(frozen?'Held':'Now'):(i-divisions)*sec/divisions+' s',x,b+font*1.4);
+    }
+    const count=Math.min(n,r-l);
+    for(const j of [0,3,1,2]){
+        if(!active[j])continue;
+        ctx.beginPath();
+        const zero=j===3?t:b;
+        for(let k=0;k<count;k++){
+            let v=-Infinity;
+            for(let i=Math.floor(k*n/count);i<Math.floor((k+1)*n/count);i++)
+                v=Math.max(v,source.data[idx(i)+j]);
+            const xx=l+(r-l)*k/(count-1);
+            ctx.lineTo(xx,y(j===3?-2*v:v));
+            if(j===2&&v>0){ctx.fillStyle='#ff626d';ctx.fillRect(xx,t,2,5)}
+        }
+        ctx.lineWidth=[1,1.4,2,1.4][j];
+        ctx.strokeStyle=colors[j];
+        ctx.stroke();
+        if(j===0||j===3){
+            ctx.lineTo(r,zero);ctx.lineTo(l,zero);
+            ctx.fillStyle=colors[j]+(j===0?'77':'49');
+            ctx.fill();
+        }
+    }
+    if(values[0]>-80){
+        ctx.setLineDash([5,4]);line(l,gateY,r,gateY,colors[1]);ctx.setLineDash([]);
+    }
+    ctx.fillStyle=colors[1];ctx.fillRect(l,gateY-6,14,12);
+    line(l+3,gateY,l+11,gateY,'#241831');
+    readout.textContent=active[3]?'Gain reduction includes gate and compression':'';
+    if(mouse!==null && mouse>=l && mouse<=r){
+        line(mouse,t,mouse,b,'#ffffff99');
+        const i=Math.round((mouse-l)/(r-l)*(n-1));
+        const pieces=[((i+1-n)/200).toFixed(3)+' s'];
+        active.forEach((on,j)=>{
+            if(!on)return;
+            const v=source.data[idx(i)+j];
+            pieces.push(names[j]+' '+(v<=-120?'??':v.toFixed(1))+(j===3?' dB':' dBFS'));
+        });
+        readout.textContent=pieces.join('   ?   ');
+    }
+}
+let dragging=false;
+canvas.onpointermove=e=>{
+    if(!plot)return;
+    mouse=e.offsetX;dirty=true;
+    canvas.style.cursor=dragging||Math.abs(e.offsetY-plot.gateY)<8?'ns-resize':'crosshair';
+    if(dragging)controls[0](-60*(e.offsetY-plot.t)/(plot.b-plot.t));
+};
+canvas.onpointerdown=e=>{
+    if(plot && Math.abs(e.offsetY-plot.gateY)<9 && e.offsetX>=plot.l && e.offsetX<=plot.r){
+        canvas.setPointerCapture(e.pointerId);dragging=true;
+    }
+};
+canvas.onlostpointercapture=()=>dragging=false;
+canvas.onpointerleave=()=>{mouse=null;dirty=true};
+async function start(){
+    const bytes=Uint8Array.from(atob('__WASM__'),c=>c.charCodeAt(0));
+    const {instance}=await WebAssembly.instantiate(bytes);
+    // Pre-roll history, including three seconds of the current phrase.
+    for(let i=0;i<frames+600;i++)add(instance.exports);
+    let last=performance.now();
+    function tick(now){
+        const pending=Math.min(200,Math.floor((now-last)/5));
+        for(let i=0;i<pending;i++)add(instance.exports);
+        last=pending===200?now:last+pending*5;
+        if(dirty||(!frozen&&pending)){draw();dirty=false}
+        requestAnimationFrame(tick);
+    }
+    draw();requestAnimationFrame(tick);
+}
+start().catch(err=>readout.textContent=String(err));
+</script>
+</html>

@@ -122,16 +122,36 @@ impl Compressor {
     }
 
     pub fn process(&mut self, left: &mut [f32], right: &mut [f32], db: [f32; 3]) {
+        self.process_observed(left, right, db, |_, _, _| {});
+    }
+
+    /// Report the delayed input, output and pre-smoothing dynamics gain.
+    pub fn process_observed(
+        &mut self,
+        left: &mut [f32],
+        right: &mut [f32],
+        db: [f32; 3],
+        mut observe: impl FnMut([f32; 2], [f32; 2], f64),
+    ) {
         let target = levels(db);
         for (l, r) in left.iter_mut().zip(right) {
             for (current, value) in self.current.iter_mut().zip(target) {
                 *current += self.smoothing * (value - *current);
             }
-            [*l, *r] = self.frame([*l, *r]);
+            [*l, *r] = self.frame_observed([*l, *r], &mut observe);
         }
     }
 
+    #[cfg(test)]
     fn frame(&mut self, input: [f32; 2]) -> [f32; 2] {
+        self.frame_observed(input, |_, _, _| {})
+    }
+
+    fn frame_observed(
+        &mut self,
+        input: [f32; 2],
+        observe: impl FnOnce([f32; 2], [f32; 2], f64),
+    ) -> [f32; 2] {
         let level = input[0].abs().max(input[1].abs());
         let peak = self.gate_peak.follow(level);
         let [threshold, makeup, trim] = self.current;
@@ -171,13 +191,82 @@ impl Compressor {
         let scale = self.second.push(self.first.push(f64::from(gain))) as f32;
         let delayed = std::mem::replace(&mut self.delay[self.slot], input);
         self.slot = (self.slot + 1) % LATENCY;
-        delayed.map(|x| x * scale)
+        let output = delayed.map(|x| x * scale);
+        observe(delayed, output, f64::from(gate) * self.applied);
+        output
     }
 }
 
+use baroque_dsp::history::{HistoryMeter, Record};
+
+pub struct VocalMeter {
+    pub history: HistoryMeter,
+    first: Average<27>,
+    second: Average<38>,
+    warmup: usize,
+}
+
+impl VocalMeter {
+    pub fn new(rate: u32) -> Self {
+        Self {
+            history: HistoryMeter::new(rate),
+            first: Average::new(),
+            second: Average::new(),
+            warmup: LATENCY,
+        }
+    }
+
+    pub fn push(&mut self, input: [f32; 2], output: [f32; 2], gain: f64) -> Option<Record> {
+        // Mirror the audio filters without calibration, makeup or trim.
+        let factor = self.second.push(self.first.push(gain)) as f32;
+        if self.warmup > 0 {
+            self.warmup -= 1;
+            self.history.push([0.; 2], [0.; 2], 1.)
+        } else {
+            self.history.push(input, output, factor)
+        }
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn observation_aligns_delayed_stereo_without_changing_audio() {
+        for rate in [44100., 48000., 96000.] {
+            let mut plain = Compressor::new(rate);
+            let mut observed = Compressor::new(rate);
+            for db in [[-80., 0., 6.], [-30., -18., -3.]] {
+                plain.reset(db);
+                observed.reset(db);
+                let mut left = [0.; 512];
+                let mut right = [0.; 512];
+                right[191] = -0.8;
+                let (mut l, mut r) = (left, right);
+                plain.process(&mut l, &mut r, db);
+                let mut i = 0;
+                for (a, b) in left.chunks_mut(37).zip(right.chunks_mut(37)) {
+                    observed.process_observed(a, b, db, |input, output, gain| {
+                        assert_eq!(output, [l[i], r[i]]);
+                        if i == 191 + LATENCY {
+                            assert_eq!(input, [0., -0.8]);
+                            assert!(output[1] < 0.);
+                            if db[1] == 0. {
+                                assert_eq!(gain, 1.);
+                            } else {
+                                assert!(gain < 1.);
+                            }
+                        } else {
+                            assert_eq!(input, [0.; 2]);
+                        }
+                        i += 1;
+                    });
+                }
+                assert_eq!(i, left.len());
+                assert_eq!((left, right), (l, r));
+            }
+        }
+    }
 
     #[test]
     fn impulse_attack_matches_measured_weights() {

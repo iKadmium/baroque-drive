@@ -1,7 +1,11 @@
 # Baroque Vocal Compressor
 
 A stereo vocal compressor modeled on measurements of Waves Renaissance Vox.
-This first version uses the host's parameter editor and reports 64 samples of latency.
+The native editor shows input, compressed signal, output and gain reduction on
+one timeline. Drag the dashed gate line or use the slider for the full range.
+Move Compression right for more compression. Click a numeric value to enter dB.
+Freeze holds the display while processing continues. The plugin reports 64
+samples of latency.
 
 | Control | Range | Default |
 | --- | --- | --- |

@@ -21,6 +21,13 @@ CLAP and VST3 bundles go to `target/release/bundled/`. Register new
 effects in the Cargo workspace and packaging script. Give effects unique
 IDs and check both workflows when changing release packaging.
 
+## Windows release builds
+
+At the end of each unit of work or milestone, build the affected plugins
+for Windows in release mode. After a successful build, offer to copy the
+Windows VST3 bundles to `%LOCALAPPDATA%\Programs\Common\VST3`. Wait for
+the user's approval before copying or replacing any installed bundles.
+
 ## Audio verification
 
 Headless Plugin Host (`hph`) is available for A/B testing and verification.
