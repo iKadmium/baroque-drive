@@ -74,16 +74,24 @@ const switches=names.map((name,i)=>{
     section.innerHTML='<label for="p'+i+'">'+name+'</label><input class="value" aria-label="'+name+' in dB"><input type="range" id="p'+i+'" min="'+min+'" max="0" step="0.1">';
     find('footer').append(section);
     const [field,slider]=section.querySelectorAll('input');
+    // Compression increases as the signed DSP value becomes more negative.
+    const compression=name==='Compression';
+    if(compression){
+        slider.min=0;
+        slider.max=-min;
+    }
     function set(value){
         if(Number.isFinite(value)) values[i]=Math.round(clamp(value,min,0)*10)/10;
-        slider.value=values[i];
+        slider.value=compression ? -values[i] : values[i];
         field.value=values[i]===-80?'Off':values[i].toFixed(1)+' dB';
-        section.style.setProperty('--pct',100*(1-values[i]/min)+'%');
+        slider.setAttribute('aria-valuetext',field.value);
+        const fraction=(slider.valueAsNumber-slider.min)/(slider.max-slider.min);
+        section.style.setProperty('--pct',100*fraction+'%');
         dirty=true;
     }
     controls.push(set);
     set(values[i]);
-    slider.oninput=()=>set(+slider.value);
+    slider.oninput=()=>set(compression ? -slider.valueAsNumber : slider.valueAsNumber);
     slider.ondblclick=()=>set(i===0?-80:0);
     field.onfocus=()=>{field.value=values[i];field.select()};
     field.onblur=()=>set(field.value.trim().toLowerCase()==='off' && i===0?-80:parseFloat(field.value));

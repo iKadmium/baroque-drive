@@ -22,7 +22,6 @@ slider for the full range. Hover the graph for 5 ms bucket measurements.
 Freeze holds a snapshot while new measurements continue in the background.
 Visibility preferences use local storage when the browser permits it.
 
-This experiment includes the plugin DSP source directly so it can inspect
-internal gain factors. The native editor will need a dedicated metering path
-and host parameter gestures. The browser clock only approximates live playback
-and skips elapsed time on long stalls. There is no browser code in the plugins.
+The preview includes the same Rust processor and meter as the native editor.
+The browser clock approximates live playback and skips elapsed time on long
+stalls. There is no browser code in the plugins.

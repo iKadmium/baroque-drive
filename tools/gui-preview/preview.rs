@@ -3,9 +3,8 @@
 include!("../../plugins/baroque-vocal-compressor/src/dsp.rs");
 
 struct Preview {
+    meter: VocalMeter,
     dsp: Compressor,
-    first: Average<27>,
-    second: Average<38>,
     frame: usize,
     peaks: [f32; 4],
 }
@@ -13,8 +12,7 @@ struct Preview {
 thread_local! {
     static STATE: std::cell::RefCell<Preview> = std::cell::RefCell::new(Preview {
         dsp: Compressor::new(44100.),
-        first: Average::new(),
-        second: Average::new(),
+        meter: VocalMeter::new(44100),
         frame: 0,
         peaks: [0.; 4],
     });
@@ -29,38 +27,25 @@ pub extern "C" fn advance(gate: f32, compression: f32, gain: f32) -> *const f32 
         if state.frame == 0 {
             state.dsp.reset(db);
         }
-        let dsp = &mut state.dsp;
-        let targets = levels(db);
-        let count = if state.frame % 441 == 0 { 220 } else { 221 };
-        let mut peaks = [0_f32; 4];
-        for _ in 0..count {
-            let pos = state.frame * 4 % AUDIO.len();
-            let sample = f32::from_le_bytes(AUDIO[pos..pos + 4].try_into().unwrap());
-            let input = dsp.delay[dsp.slot][0].abs();
-            for (value, target) in dsp.current.iter_mut().zip(targets) {
-                *value += dsp.smoothing * (target - *value);
-            }
-            let output = dsp.frame([sample; 2])[0].abs();
-            // Mirror the two gain filters without makeup, calibration or output trim.
-            let threshold = dsp.current[0];
-            let gate_gain = if dsp.gate_peak.level < threshold {
-                dsp.gate_peak.level / threshold
-            } else {
-                1.
-            };
-            let factor = state
-                .second
-                .push(state.first.push(f64::from(gate_gain) * dsp.applied))
-                as f32;
-            if state.frame >= LATENCY {
-                peaks[0] = peaks[0].max(input);
-                peaks[1] = peaks[1].max(input * factor);
-                peaks[2] = peaks[2].max(output);
-                peaks[3] = peaks[3].max(1. - factor);
-            }
-            state.frame += 1;
+        let count = state.meter.history.frames_remaining();
+        let mut left = [0.; 221];
+        for (i, sample) in left[..count].iter_mut().enumerate() {
+            let pos = (state.frame + i) * 4 % AUDIO.len();
+            *sample = f32::from_le_bytes(AUDIO[pos..pos + 4].try_into().unwrap());
         }
-        state.peaks = peaks;
+        let mut right = left;
+        let state = &mut *state;
+        state.dsp.process_observed(
+            &mut left[..count],
+            &mut right[..count],
+            db,
+            |input, output, gain| {
+                if let Some(p) = state.meter.push(input, output, gain) {
+                    state.peaks = [p.input, p.compressed, p.output, p.reduction];
+                }
+                state.frame += 1;
+            },
+        );
         state.peaks.as_ptr()
     })
 }

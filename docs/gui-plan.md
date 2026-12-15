@@ -32,7 +32,7 @@ Use the local vocal recording and controlled bursts. Include a quiet tail, silen
 - **Left scale.** Label signal level from 0 to -60 dBFS. Preserve values outside the display range in the readout. Mark over-range output sample peaks. Do not imply true-peak measurement.
 - **Right scale.** Label positive gain reduction in amber from 0 dB at the top to 30 dB at the bottom. Align ticks with the level grid. Hide its labels when reduction is hidden. Reserve their space.
 - **Gate.** Show the current threshold as a dashed violet line with a draggable handle. At -80 dB show Off. Keep off-screen thresholds discoverable at the edge. The line is a live control, not a record of past settings.
-- **Controls.** Keep Gate, Compression and Gain in signal order below the graph. Use horizontal sliders and persistent editable dB values. Compression changes a continuous curve, so omit a compression threshold line.
+- **Controls.** Keep Gate, Compression and Gain in signal order below the graph. Use horizontal sliders and persistent editable dB values. Move Compression right for more compression (0 dB at the left, -36 dB at the right). Reverse only the slider mapping. Keep signed dB entry and host automation unchanged. Compression changes a continuous curve, so omit a compression threshold line.
 
 | Legend | Appearance | Measurement |
 | --- | --- | --- |

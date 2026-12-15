@@ -10,3 +10,7 @@ crate-type = ["cdylib"]
 [dependencies]
 nice-plug.workspace = true
 baroque-dsp.workspace = true
+nice-plug-egui = "0.6"
+crossbeam-queue = "0.3.14"
+baroque-ui = { path = "../../crates/baroque-ui" }
+egui = "0.37"
