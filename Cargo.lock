@@ -314,7 +314,7 @@ dependencies = [
 
 [[package]]
 name = "baroque-brickwall-limiter"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "baroque-dsp",
  "baroque-ui",
@@ -323,8 +323,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "baroque-delay"
+version = "0.3.0"
+dependencies = [
+ "baroque-dsp",
+ "baroque-ui",
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
+]
+
+[[package]]
 name = "baroque-drive"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "baroque-dsp",
  "baroque-ui",
@@ -335,11 +346,11 @@ dependencies = [
 
 [[package]]
 name = "baroque-dsp"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "baroque-matching-eq"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "baroque-ui",
  "egui",
@@ -355,7 +366,7 @@ dependencies = [
 
 [[package]]
 name = "baroque-ui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "baroque-dsp",
  "crossbeam-queue",
@@ -369,7 +380,7 @@ dependencies = [
 
 [[package]]
 name = "baroque-vocal-compressor"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "baroque-dsp",
  "baroque-ui",
