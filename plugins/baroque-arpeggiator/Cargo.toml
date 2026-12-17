@@ -1,0 +1,18 @@
+[package]
+name = "baroque-arpeggiator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nice-plug.workspace = true
+baroque-ui = { path = "../../crates/baroque-ui" }
+egui = "0.37"
+nice-plug-egui = "0.6"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

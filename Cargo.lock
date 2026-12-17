@@ -313,6 +313,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "baroque-arpeggiator"
+version = "0.3.0"
+dependencies = [
+ "baroque-ui",
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "baroque-brickwall-limiter"
 version = "0.3.0"
 dependencies = [

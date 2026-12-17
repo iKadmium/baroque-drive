@@ -1,7 +1,8 @@
 # Baroque FX
 
-GPL-3.0-only audio effects built in Rust with nice-plug.
+GPL-3.0-only audio and MIDI effects built in Rust with nice-plug.
 
+- [Baroque Arpeggiator](plugins/baroque-arpeggiator/) is a MIDI-only effect with a polyphonic piano roll, chord-relative key lanes and six starter patterns.
 - [Baroque Brickwall Limiter](plugins/baroque-brickwall-limiter/) ports the stereo Hyrax sample-peak limiter from [Matchering](https://github.com/sergree/matchering) by Sergree.
 - [Baroque Delay](plugins/baroque-delay/) is a tempo-synced stereo delay with filtered repeats, ping pong and input-driven ducking.
 - [Baroque Drive](plugins/baroque-drive/) is a vocal distortion effect with an optional low cut, gain and output trim. Its editor shows dynamics and stereo spectra.

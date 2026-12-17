@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "plugins/baroque-arpeggiator",
     "crates/baroque-dsp",
     "crates/baroque-ui",
     "plugins/baroque-brickwall-limiter",
