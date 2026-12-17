@@ -1,0 +1,73 @@
+name: Prepare version bump
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, for example 0.4.0 or 0.4.0-rc.1
+        type: string
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: version-bump
+
+jobs:
+  pull-request:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: true
+      - name: Update workspace version and lockfile
+        shell: bash
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          version="${REQUESTED_VERSION#v}"
+          component='(0|[1-9][0-9]*)'
+          if [[ ! "$version" =~ ^${component}\.${component}\.${component}(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "Expected a version such as 0.4.0 or 0.4.0-rc.1." >&2
+            exit 1
+          fi
+          cargo_version="${version%%-*}"
+          current=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')
+          if [[ "$cargo_version" == "$current" ]]; then
+            echo "Version $cargo_version is already set in Cargo.toml." >&2
+            exit 1
+          fi
+          sed -i "/^\[workspace\.package\]/,/^\[/ s/^version = \"[^\"]*\"/version = \"$cargo_version\"/" Cargo.toml
+          rustup toolchain install stable --profile minimal
+          cargo +stable update --workspace
+      - name: Create or update version pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          version="${VERSION#v}"
+          branch="release/version-$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git add Cargo.toml Cargo.lock
+          if git diff --cached --quiet; then
+            echo "The version changes are empty." >&2
+            exit 1
+          fi
+          git commit -m "Bump version to $version"
+          git push --force origin "$branch"
+          if gh pr view "$branch" >/dev/null 2>&1; then
+            gh pr edit "$branch" --title "Bump version to $version" \
+              --body "Updates the workspace version and Cargo.lock for release $version."
+          else
+            gh pr create --base "$DEFAULT_BRANCH" --head "$branch" \
+              --title "Bump version to $version" \
+              --body "Updates the workspace version and Cargo.lock for release $version."
+          fi

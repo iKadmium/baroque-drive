@@ -42,23 +42,17 @@ Use the [system identification suite](tools/system-identification/) to compare s
 
 ## Releases
 
-In GitHub Actions, select **Plugin release → Run workflow** from the default
-branch and enter a version such as `0.4.0`. The workflow updates `Cargo.toml`
-and `Cargo.lock` for all six native builds and tests. Once they pass, it pushes
-the version commit and tag together, then publishes the GitHub Release.
-A suffix such as `-rc.1` marks the tag and GitHub Release as a prerelease.
-Cargo and the plugin bundles use the numeric version.
+To prepare a release, run **Prepare version bump** from GitHub Actions and
+enter a version such as `0.4.0`. It updates `Cargo.toml` and `Cargo.lock`
+and opens a pull request. Merge that PR, then create and publish a GitHub
+Release with a matching tag such as `v0.4.0`. A suffix such as `-rc.1`
+marks the release as a prerelease while Cargo uses its numeric version.
 
-The default branch rules must allow the workflow's GitHub token to push the
-version commit. If the branch advances during a run, start a new run from the
-updated branch. If publishing fails after the tag was pushed, rerun the failed
-jobs from that workflow run. Pushing a matching tag manually still works when
-branch rules require the version update to go through a pull request.
-
-Each release contains one ZIP per operating system and architecture. Each ZIP
-contains all VST3 and CLAP bundles for manual installation, the GPLv3 license,
-and any plugin notices. The release also includes `SHA256SUMS.txt`.
-
-If the tag already has a GitHub Release, the workflow adds missing assets to it. It keeps the release title and notes and skips identical assets. An existing asset with different contents fails the upload so the published file is preserved.
+Publishing the release starts the build workflow. It checks the tag against
+the workspace version, builds and tests all six native targets, then attaches
+one ZIP per operating system and architecture along with `SHA256SUMS.txt`.
+Each ZIP contains the six plugins in CLAP and VST3 formats, the GPLv3 license,
+and any plugin notices. If an asset with the same name already exists, the
+workflow replaces it.
 
 See [COPYING](COPYING) for the GNU General Public License version 3.

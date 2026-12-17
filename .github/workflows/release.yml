@@ -1,85 +1,50 @@
-name: Plugin release
+name: Attach plugin binaries
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Release version (for example 0.4.0 or 0.4.0-rc.1)
-        type: string
-        required: true
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
 concurrency:
-  group: plugin-release
+  group: plugin-release-${{ github.event.release.tag_name }}
 
 jobs:
   version:
-    name: Prepare release version
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Resolve version and refresh Cargo.lock
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - name: Verify release tag matches Cargo version
         id: version
         shell: bash
         env:
-          REQUESTED_VERSION: ${{ inputs.version }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           component='(0|[1-9][0-9]*)'
-          tag="$GITHUB_REF_NAME"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
-              echo "Run Plugin release from the default branch ($DEFAULT_BRANCH)." >&2
-              exit 1
-            fi
-            tag="v${REQUESTED_VERSION#v}"
-          fi
-          if [[ ! "$tag" =~ ^v${component}\.${component}\.${component}(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
-            echo "Expected a release version such as 0.4.0 or 0.4.0-rc.1." >&2
+          if [[ ! "$TAG" =~ ^v${component}\.${component}\.${component}(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "Expected a release tag such as v0.4.0 or v0.4.0-rc.1." >&2
             exit 1
           fi
-          version="${tag#v}"
+          version="${TAG#v}"
           version="${version%%-*}"
           current=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            existing_tag=$(git ls-remote --tags origin "refs/tags/$tag")
-            if [[ -n "$existing_tag" ]]; then
-              echo "Tag $tag already exists. Rerun the failed jobs of its release run to retry publishing." >&2
-              exit 1
-            fi
-            if [[ "$version" != "$current" ]]; then
-              sed -i "/^\[workspace\.package\]/,/^\[/ s/^version = \"[^\"]*\"/version = \"$version\"/" Cargo.toml
-              rustup toolchain install stable --profile minimal
-              cargo +stable update --workspace
-            fi
-            git diff --binary -- Cargo.toml Cargo.lock > version.patch
-          elif [[ "$version" != "$current" ]]; then
-            echo "Release tag must match version $current in Cargo.toml." >&2
+          if [[ "$version" != "$current" ]]; then
+            echo "Release tag $TAG does not match Cargo version $current." >&2
             exit 1
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: github.event_name == 'workflow_dispatch'
-        with:
-          name: release-version
-          path: version.patch
-          if-no-files-found: error
-          overwrite: true
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
     uses: ./.github/workflows/build.yml
-    with:
-      apply-version-patch: ${{ github.event_name == 'workflow_dispatch' }}
 
-  publish:
-    name: Publish archives
+  attach:
     needs: [version, build]
     runs-on: ubuntu-24.04
     permissions:
@@ -103,73 +68,10 @@ jobs:
           done
           cd release
           sha256sum -- *.zip > SHA256SUMS.txt
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        if: github.event_name == 'workflow_dispatch'
-        with:
-          path: source
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: github.event_name == 'workflow_dispatch'
-        with:
-          name: release-version
-          path: release-version
-      - name: Push version commit and tag
-        if: github.event_name == 'workflow_dispatch'
-        working-directory: source
-        shell: bash
-        env:
-          TAG: ${{ needs.version.outputs.tag }}
-        run: |
-          git apply --index --allow-empty ../release-version/version.patch
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --cached --quiet; then
-            git commit -m "Release $TAG"
-          fi
-
-          # A publish retry can reuse a tag from this run's completed push.
-          existing_tag=$(git ls-remote --tags origin "refs/tags/$TAG")
-          if [[ -n "$existing_tag" ]]; then
-            git fetch --no-tags origin "refs/tags/$TAG"
-            if [[ $(git show -s --format='%T %P' FETCH_HEAD) != "$(git show -s --format='%T %P' HEAD)" ]]; then
-              echo "Tag $TAG points to a different release commit." >&2
-              exit 1
-            fi
-          else
-            git push --atomic --force-with-lease="$GITHUB_REF:$GITHUB_SHA" origin \
-              "HEAD:$GITHUB_REF" "HEAD:refs/tags/$TAG"
-          fi
-      - name: Publish to GitHub Release
-        shell: bash
+      - name: Attach assets to the published release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          tag: ${{ needs.version.outputs.tag }}
-        run: |
-          files=(release/*.zip release/SHA256SUMS.txt)
-          if ! gh release view "$tag" --json tagName >/dev/null 2>&1; then
-            options=(--verify-tag --generate-notes --title "Baroque FX $tag")
-            if [[ "$tag" == *-* ]]; then
-              options+=(--prerelease)
-            fi
-            if gh release create "$tag" "${options[@]}" "${files[@]}"; then
-              exit 0
-            fi
-            # A release can be created manually while this workflow is running.
-          fi
-          existing=$(gh release view "$tag" --json assets --jq '.assets[].name')
-          pending=()
-          for file in "${files[@]}"; do
-            name=${file##*/}
-            if grep -Fxq -- "$name" <<< "$existing"; then
-              gh release download "$tag" --pattern "$name" --output "$RUNNER_TEMP/$name"
-              if ! cmp -s "$file" "$RUNNER_TEMP/$name"; then
-                echo "Release asset $name already exists with different contents." >&2
-                exit 1
-              fi
-            else
-              pending+=("$file")
-            fi
-          done
-          if (( ${#pending[@]} )); then
-            gh release upload "$tag" "${pending[@]}"
-          fi
+          TAG: ${{ needs.version.outputs.tag }}
+        shell: bash
+        run: gh release upload "$TAG" release/*.zip release/SHA256SUMS.txt --clobber
