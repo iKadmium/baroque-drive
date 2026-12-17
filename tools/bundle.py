@@ -6,8 +6,8 @@ from pathlib import Path
 import plistlib
 import shutil
 import subprocess
-import tarfile
 import tempfile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 TARGETS = {
     "x86_64-unknown-linux-gnu": ("linux-x64", "x86_64-linux"),
@@ -69,28 +69,34 @@ def main():
     # Explicit target prevents a local Cargo cross-compile default from mislabelling binaries.
     subprocess.run(["cargo", "build", "--locked", "--release", "--workspace",
                     "--target", host], check=True)
-    for slug, name in PLUGINS.items():
-        stem = slug.replace("-", "_")
-        library = {"linux": f"lib{stem}.so", "macos": f"lib{stem}.dylib",
-                   "windows": f"{stem}.dll"}[platform]
-        source = root / host / "release" / library
-        archive = out / f"{slug}-{target}.tar.gz"
-        with tempfile.TemporaryDirectory(dir=out) as temp:
-            paths = [bundle(source, Path(temp), slug, name, versions[slug], platform, arch, fmt)
-                     for fmt in ("clap", "vst3")]
-            with tarfile.open(archive, "w:gz") as tar:
-                for path in paths:
-                    tar.add(path, arcname=path.name)
-                tar.add("COPYING")
+    archive = out / f"baroque-fx-{target}.zip"
+    with tempfile.TemporaryDirectory(dir=out) as temp:
+        staging = Path(temp)
+        paths = []
+        with ZipFile(staging / archive.name, "w", compression=ZIP_DEFLATED) as package:
+            package.write("COPYING")
+            for slug, name in PLUGINS.items():
+                stem = slug.replace("-", "_")
+                library = {"linux": f"lib{stem}.so", "macos": f"lib{stem}.dylib",
+                           "windows": f"{stem}.dll"}[platform]
+                source = root / host / "release" / library
+                for fmt in ("clap", "vst3"):
+                    path = bundle(source, staging, slug, name, versions[slug], platform, arch, fmt)
+                    paths.append(path)
+                    entries = sorted(path.rglob("*")) if path.is_dir() else [path]
+                    for entry in entries:
+                        if entry.is_file():
+                            package.write(entry, entry.relative_to(staging))
                 notice = Path("plugins") / slug / "NOTICE"
                 if notice.is_file():
-                    tar.add(notice, arcname="NOTICE")
-            for path in paths:
-                dest = out / path.name
-                if dest.is_dir():
-                    shutil.rmtree(dest)
-                os.replace(path, dest)
-        print(archive)
+                    package.write(notice, f"notices/{slug}/NOTICE")
+        for path in paths:
+            dest = out / path.name
+            if dest.is_dir():
+                shutil.rmtree(dest)
+            os.replace(path, dest)
+        os.replace(staging / archive.name, archive)
+    print(archive)
 
 
 if __name__ == "__main__":

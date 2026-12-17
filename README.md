@@ -34,8 +34,7 @@ with a directory containing the archived Drive DPF CLAP and Linux hph under
 ## Adding an effect
 
 Add a crate in `plugins/` to the root Cargo workspace with unique plugin IDs.
-Register the crate and bundle names in `tools/bundle.py` and the release
-collection loop in `.github/workflows/release.yml`.
+Register the crate and bundle names in `tools/bundle.py`.
 
 ## Audio measurements
 
@@ -43,7 +42,22 @@ Use the [system identification suite](tools/system-identification/) to compare s
 
 ## Releases
 
-Set the version in `[workspace.package]` in `Cargo.toml`, refresh `Cargo.lock`, merge it to `main`, then push a matching tag such as `v0.1.0`. The [release workflow](.github/workflows/release.yml) runs the same six native builds and tests as CI and publishes a GitHub Release when they all pass. A suffix such as `-rc.1` marks the release as a prerelease. Each platform archive includes VST3, CLAP and the GPLv3 license. The release also includes SHA-256 checksums. The archives contain plugin bundles for manual installation.
+In GitHub Actions, select **Plugin release → Run workflow** from the default
+branch and enter a version such as `0.4.0`. The workflow updates `Cargo.toml`
+and `Cargo.lock` for all six native builds and tests. Once they pass, it pushes
+the version commit and tag together, then publishes the GitHub Release.
+A suffix such as `-rc.1` marks the tag and GitHub Release as a prerelease.
+Cargo and the plugin bundles use the numeric version.
+
+The default branch rules must allow the workflow's GitHub token to push the
+version commit. If the branch advances during a run, start a new run from the
+updated branch. If publishing fails after the tag was pushed, rerun the failed
+jobs from that workflow run. Pushing a matching tag manually still works when
+branch rules require the version update to go through a pull request.
+
+Each release contains one ZIP per operating system and architecture. Each ZIP
+contains all VST3 and CLAP bundles for manual installation, the GPLv3 license,
+and any plugin notices. The release also includes `SHA256SUMS.txt`.
 
 If the tag already has a GitHub Release, the workflow adds missing assets to it. It keeps the release title and notes and skips identical assets. An existing asset with different contents fails the upload so the published file is preserved.
 
